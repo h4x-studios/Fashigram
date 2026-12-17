@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { supabase } from '@/supabase/config';
 
 interface UploadResult {
     url: string | null;
@@ -20,28 +19,20 @@ export const useSupabaseUpload = (bucketName: string = 'post-images'): UploadRes
         setError(null);
 
         try {
-            const fileExt = file.name.split('.').pop();
-            const fileName = `${Date.now()}-${Math.random().toString(36).substring(2)}.${fileExt}`;
-            const filePath = `${fileName}`;
-
-            const { error: uploadError } = await supabase.storage
-                .from(bucketName)
-                .upload(filePath, file);
-
-            if (uploadError) {
-                throw uploadError;
-            }
-
-            const { data: { publicUrl } } = supabase.storage
-                .from(bucketName)
-                .getPublicUrl(filePath);
-
+            if (bucketName !== 'post-images' || file.size > 10 * 1024 * 1024)
+                throw Error('Choose a photo under 10 MB.');
+            const res = await fetch('/api/upload', {method:'POST', headers:{'Content-Type':'application/json'},
+                body:JSON.stringify({type:file.type})});
+            if (!res.ok) throw Error('Sign in and choose a JPEG, WebP, GIF or PNG photo.');
+            const {path:filePath,url:publicUrl,signedUrl} = await res.json();
+            const upload = await fetch(signedUrl, {method:'PUT',headers:{'Content-Type':file.type},body:file});
+            if (!upload.ok) throw Error('Upload failed.');
             setUrl(publicUrl);
             setPath(filePath);
             return { url: publicUrl, path: filePath };
-        } catch (err: any) {
+        } catch (err: unknown) {
             console.error('Upload error:', err);
-            setError(err.message || 'Error uploading file');
+            setError(err instanceof Error ? err.message : 'Error uploading file');
             return null;
         } finally {
             setIsUploading(false);

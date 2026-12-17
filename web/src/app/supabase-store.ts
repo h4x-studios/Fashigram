@@ -1,4 +1,4 @@
-import { supabase } from '@/supabase/config';
+import { currentMember, supabase } from '@/supabase/config';
 import { PostData, StyleVote, User, Circle, CircleMember, SpotlightEntry } from './types';
 
 // Helper to map DB Post to App PostData
@@ -24,8 +24,8 @@ export class SupabaseStore {
             .from('posts')
             .select(`
                 *,
-                user:users(username, avatar_url),
-                post_images(url, order_index)
+                user:fg_users(username, avatar_url),
+                post_images:fg_post_images(url, order_index)
             `)
             .order('created_at', { ascending: false });
 
@@ -47,8 +47,8 @@ export class SupabaseStore {
             .from('posts')
             .select(`
                 *,
-                user:users(username, avatar_url),
-                post_images(url, order_index)
+                user:fg_users(username, avatar_url),
+                post_images:fg_post_images(url, order_index)
             `)
             .eq('id', id)
             .single();
@@ -62,7 +62,7 @@ export class SupabaseStore {
     }
 
     async savePost(post: PostData): Promise<string> {
-        const { data: { user } } = await supabase.auth.getUser();
+        const user = await currentMember();
         if (!user) throw new Error("Not authenticated");
 
         const { data: postData, error: postError } = await supabase
@@ -107,7 +107,7 @@ export class SupabaseStore {
     }
 
     async deletePost(id: string): Promise<boolean> {
-        const { data: { user } } = await supabase.auth.getUser();
+        const user = await currentMember();
         if (!user) return false;
 
         const { error } = await supabase
@@ -136,8 +136,8 @@ export class SupabaseStore {
             .from('posts')
             .select(`
                 *,
-                user:users!inner(username, avatar_url),
-                post_images(url, order_index)
+                user:fg_users!inner(username, avatar_url),
+                post_images:fg_post_images(url, order_index)
             `)
             .eq('user.username', username)
             .order('created_at', { ascending: false });
@@ -219,7 +219,7 @@ export class SupabaseStore {
     async getCirclesForUser(userId: string): Promise<Circle[]> {
         const { data, error } = await supabase
             .from('circle_members')
-            .select('circles(*)')
+            .select('circles:fg_circles(*)')
             .eq('user_id', userId)
             .eq('status', 'ACTIVE');
 
@@ -269,7 +269,7 @@ export class SupabaseStore {
     }
 
     async updateCircle(circleId: string, name: string, description: string | undefined): Promise<boolean> {
-        const { data: { user } } = await supabase.auth.getUser();
+        const user = await currentMember();
         if (!user) return false;
 
         const { error } = await supabase
@@ -354,10 +354,10 @@ export class SupabaseStore {
         const { data, error } = await supabase
             .from('spotlight_entries')
             .select(`
-                posts(
+                posts:fg_posts(
                     *,
-                    user:users(username, avatar_url),
-                    post_images(url, order_index)
+                    user:fg_users(username, avatar_url),
+                    post_images:fg_post_images(url, order_index)
                 )
             `)
             .eq('circle_id', circleId);

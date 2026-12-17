@@ -24,8 +24,8 @@ export default function SetupPage() {
 
         const cleanUsername = username.trim().toLowerCase();
 
-        if (cleanUsername.length < 3) {
-            setError("Username must be at least 3 characters.");
+        if (cleanUsername === 'you' || !/^[a-z0-9_][a-z0-9_.-]{2,31}$/.test(cleanUsername)) {
+            setError("Use 3 to 32 letters, numbers, underscores, dots or hyphens. The name you is reserved.");
             return;
         }
 
@@ -44,9 +44,7 @@ export default function SetupPage() {
                 .select('id')
                 .eq('username', cleanUsername);
 
-            if (checkError && checkError.code !== 'PGRST116') {
-                // handle unexpected error
-            }
+            if (checkError) throw checkError;
 
             if (existing && existing.length > 0) {
                 setError("Username is already taken.");
@@ -54,23 +52,15 @@ export default function SetupPage() {
                 return;
             }
 
-            // Update or Insert profile
-            // Note: Trigger might have already created a record with placeholder.
-            // So we use upsert.
             const { error: updateError } = await supabase
                 .from('users')
-                .upsert({
-                    id: user?.id,
-                    username: cleanUsername,
-                    email: user?.email,
-                    avatar_url: user?.avatar_url || `https://api.dicebear.com/7.x/avataaars/svg?seed=${cleanUsername}`
-                });
+                .insert({ id: user?.id, username: cleanUsername });
 
             if (updateError) {
                 setError(updateError.message);
             } else {
                 await refreshProfile();
-                router.push("/");
+                router.push("/profile/you");
             }
         } catch (err) {
             setError("An unexpected error occurred.");

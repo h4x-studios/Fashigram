@@ -272,3 +272,4 @@
         overflow: hidden;
     }
 }
+.initial { composes: avatar; display:grid; place-items:center; color:var(--primary-pink); font-size:2rem; background:#f7e5ee; }

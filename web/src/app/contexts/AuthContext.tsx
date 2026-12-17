@@ -1,7 +1,6 @@
 "use client";
-import { createContext, useContext, useEffect, useState } from 'react';
-import { supabase } from '../../supabase/config';
-import { User as SupabaseUser } from '@supabase/supabase-js';
+import { createContext, useContext, useEffect, useState, useRef, useCallback } from 'react';
+import { currentMember } from '@/supabase/config';
 
 // Application specific user interface (merging Auth User + Profile Table)
 export interface AppUser {
@@ -31,89 +30,35 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const [user, setUser] = useState<AppUser | null>(null);
     const [loading, setLoading] = useState(true);
 
-    // Helper to construct AppUser from Session + DB Profile
-    async function fetchUserProfile(authUser: SupabaseUser) {
+    const generation = useRef(0);
+    const refreshProfile = useCallback(async () => {
+        const current = ++generation.current;
         try {
-            // 1. Try fetching from 'users' table
-            const { data: profile, error } = await supabase
-                .from('users')
-                .select('*')
-                .eq('id', authUser.id)
-                .single();
-
-            if (profile) {
-                // Check if the username looks like a default generated one (e.g. user_abcdef12)
-                const isPlaceholder = profile.username.startsWith('user_');
-
-                setUser({
-                    id: authUser.id,
-                    email: authUser.email,
-                    username: profile.username,
-                    avatar_url: profile.avatar_url,
-                    bio: profile.bio,
-                    is_placeholder_username: isPlaceholder
-                });
-            } else {
-                // Fallback if no profile record exists yet
-                // Note: The SQL trigger should eventually create this, 
-                // but we handle the intermediate state here.
-                const tempUsername = authUser.user_metadata?.username || 'user_' + authUser.id.substring(0, 8);
-
-                setUser({
-                    id: authUser.id,
-                    email: authUser.email,
-                    username: tempUsername,
-                    avatar_url: authUser.user_metadata?.avatar_url,
-                    bio: '',
-                    is_placeholder_username: true
-                });
-            }
-        } catch (e) {
-            console.error("Error fetching profile", e);
-            setUser({
-                id: authUser.id,
-                email: authUser.email,
-                username: 'user_' + authUser.id.substring(0, 8),
-                is_placeholder_username: true
-            });
+            const next = await currentMember();
+            if (current === generation.current) setUser(next);
+        } catch {
+            if (current === generation.current) setUser(null);
         } finally {
-            setLoading(false);
+            if (current === generation.current) setLoading(false);
         }
-    }
-
-    useEffect(() => {
-        // Check active session on mount
-        supabase.auth.getSession().then(({ data: { session } }) => {
-            if (session?.user) {
-                fetchUserProfile(session.user);
-            } else {
-                setLoading(false);
-            }
-        });
-
-        // Listen for auth changes
-        const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-            if (session?.user) {
-                fetchUserProfile(session.user);
-            } else {
-                setUser(null);
-                setLoading(false);
-            }
-        });
-
-        return () => subscription.unsubscribe();
     }, []);
 
-    async function signOut() {
-        await supabase.auth.signOut();
-        setUser(null);
-    }
+    useEffect(() => {
+        const refresh = () => { void refreshProfile(); };
+        refresh();
+        window.addEventListener('pageshow', refresh);
+        window.addEventListener('focus', refresh);
+        return () => {
+            window.removeEventListener('pageshow', refresh);
+            window.removeEventListener('focus', refresh);
+        };
+    }, [refreshProfile]);
 
-    async function refreshProfile() {
-        const { data: { session } } = await supabase.auth.getSession();
-        if (session?.user) {
-            await fetchUserProfile(session.user);
-        }
+    async function signOut() {
+        const res = await fetch('/api/session', {method:'POST'});
+        if (!res.ok) throw Error('Unable to revoke your session. Please retry.');
+        generation.current++;
+        setUser(null);
     }
 
     return (

@@ -1,5 +1,7 @@
 "use client";
 
+import { Badge } from "@/components/avatar/Badge";
+import { ProfileAvatar } from '@/components/avatar/ProfileAvatar';
 import { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -73,11 +75,16 @@ export default function ProfileView({ user, posts, isOwner = false }: ProfileVie
             {/* User Details */}
             <section className={styles.userHeader}>
                 <div className={styles.identity}>
-                    <img src={user.avatarUrl} alt={user.username} className={styles.avatar} />
+                    <Badge key={user.username} member={isOwner ? user.id : undefined} username={user.username} className={styles.avatar}>
+                        {user.avatarUrl ? <img src={user.avatarUrl} alt={user.username} className={styles.avatar} /> :
+                            <span className={styles.initial}>{user.username.slice(0,1).toUpperCase()}</span>}
+                    </Badge>
                     <div className={styles.username}>{user.username}</div>
                 </div>
                 {user.bio && <div className={styles.bio}>{user.bio}</div>}
             </section>
+
+            <ProfileAvatar key={user.username} username={user.username} isOwner={isOwner} />
 
             {/* Filters */}
             <section className={styles.filterSection}>

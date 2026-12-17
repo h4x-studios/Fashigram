@@ -10,12 +10,13 @@ import styles from "../profile.module.css";
 export default function Page({ params }: { params: Promise<{ username: string }> }) {
     const { username } = use(params);
     const router = useRouter();
-    const { user: authUser } = useAuth(); // Get logged-in user from Supabase
+    const { user: authUser, loading: authLoading } = useAuth(); // Get logged-in user from Supabase
     const [user, setUser] = useState<User | null>(null);
     const [posts, setPosts] = useState<PostData[]>([]);
     const [loading, setLoading] = useState(true);
 
     useEffect(() => {
+        if (authLoading && username.toLowerCase() === 'you') return;
         const loadData = async () => {
             setLoading(true);
             const decodedUsername = decodeURIComponent(username);
@@ -53,7 +54,7 @@ export default function Page({ params }: { params: Promise<{ username: string }>
         };
 
         loadData();
-    }, [username, authUser, router]);
+    }, [username, authUser, authLoading, router]);
 
     if (loading) {
         return (

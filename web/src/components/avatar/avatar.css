@@ -1,0 +1,104 @@
+.avatar-panel { color-scheme:light; --ink:#271d28; --pink:#ad235d; --muted:#625963; --border-light:#eedce6; color:var(--ink); background:#fff; border-radius:18px; max-width:100%; margin:12px auto; overflow-wrap:anywhere; text-align:left; line-height:1.5 }
+.avatar-panel .viewer {margin-inline:auto}
+.avatar-panel summary {cursor:pointer}
+.avatar-panel .segments button {cursor:pointer}
+.avatar-panel h1 { font: 600 1.9rem/1.12 Georgia,serif;letter-spacing:-.035em;margin:0 0 18px }
+.avatar-panel p,.avatar-panel small { color:var(--muted) }
+.avatar-panel form { display:grid;gap:16px;margin:20px auto }
+.avatar-panel label { font-size:.9rem;font-weight:600 }
+.avatar-panel input { width:100%;padding:12px;margin-top:5px;font:400 1rem system-ui;border-radius:9px;border:1px solid #d7c6cf }
+.avatar-panel button,.avatar-panel a { cursor:pointer;min-height:44px;display:inline-flex;align-items:center;justify-content:center;font:600 .94rem system-ui;color:var(--pink) }
+.avatar-panel button,.avatar-panel .action { padding:12px 18px;color:white;text-decoration:none;border:none;background:var(--pink);border-radius:11px;width:100% }
+.avatar-panel .secondary { background:#f8ebf0;color:var(--pink) }
+.avatar-panel button.text { background:none;color:var(--pink);padding:0;font-size:.89rem }
+.avatar-panel footer { border-top:1px solid #eee3e9;margin-top:22px;padding-top:14px }
+.avatar-panel main:not(.fashigram-profile) img { border-radius:50%;margin-bottom:16px }
+.avatar-panel :focus-visible { outline:3px solid #a94b81;outline-offset:3px }
+
+.avatar-panel .appearance { display:grid;grid-template-columns:1fr 46%;border:1px solid #e9d2d9;align-items:center;margin:20px 0;min-height:240px;overflow:hidden;isolation:isolate;position:relative;border-radius:18px;background:radial-gradient(ellipse at 76% 48%,#fffef9 0%,#f7e8e9 64%,#f4dde4); }
+.avatar-panel .profile-doll { position:relative;display:grid;place-items:center;min-width:0;height:clamp(235px,36svh,320px) }
+.avatar-panel .profile-doll .definitions { position:absolute;width:0;height:0;overflow:hidden }
+.avatar-panel .profile-doll>svg:not(.definitions) { position:absolute;width:115%;height:95%;right:-3% }
+.avatar-panel .profile-copy { padding:20px 0 20px 18px;overflow-wrap:anywhere;min-width:0 }
+.avatar-panel .profile-copy small { color:#90344e;letter-spacing:.1em;font-size:.69rem;font-weight:700;text-transform:uppercase }
+.avatar-panel .profile-copy h2 { font:400 clamp(1.7rem,6vw,2.2rem)/1.08 Georgia,serif;margin:10px 0 }
+.avatar-panel .profile-copy p { margin:0;line-height:1.45;font-size:.87rem }
+.avatar-panel .action { margin-bottom:10px }
+
+.avatar-panel .sharing { margin:0 0 18px;border-block:1px solid #ede0e6;padding:4px 0 }
+.avatar-panel summary { padding:12px 0;font-weight:600;cursor:pointer;font-size:.91rem }
+.avatar-panel .sharing summary span { float:right;font-weight:500;color:var(--pink) }
+.avatar-panel .sharing p { margin:0 0 12px;font-size:.85rem }
+.avatar-panel .sharing fieldset { padding:0 0 12px;margin:0;border:0;min-width:0 }
+.avatar-panel .sharing legend { margin-bottom:6px;font-size:.86rem;font-weight:600 }
+.avatar-panel .sharing .closet { margin:8px 0;display:flex;gap:8px;align-items:center;min-height:44px;font-size:.82rem }
+.avatar-panel .closet input { padding:0;width:18px;height:18px;margin:0;flex:none;accent-color:var(--pink) }
+.avatar-panel .link-row { display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:5px }
+.avatar-panel .link-row a,.avatar-panel button.text.copy { font-size:.88rem;width:auto }
+.avatar-panel .segments { display:flex;border-radius:14px;background:#f6f0f2;padding:4px;margin-bottom:9px;gap:2px }
+.avatar-panel .segments label { flex:1;cursor:pointer;position:relative }
+.avatar-panel .segments button,.avatar-panel .segments span { display:grid;place-items:center;font-size:.84rem;color:#695464;min-height:42px;padding:0;border-radius:11px;background:transparent }
+.avatar-panel .segments input { position:absolute;inset:0;opacity:0;margin:0;cursor:pointer }
+.avatar-panel .segments input:focus-visible+span { outline:2px solid var(--pink) }
+.avatar-panel .segments input:checked+span,.avatar-panel .segments [aria-pressed=true] { background:white;color:var(--pink);box-shadow:0 2px 6px #5a273420 }
+.avatar-panel .viewer { width:min(820px,calc(100% - 32px));padding:16px 26px 26px;margin:12px 0 }
+.avatar-panel .viewer header { margin-bottom:12px }
+.avatar-panel .viewer header a { text-decoration:none;font-size:1.23rem;letter-spacing:-.04em;font-weight:700 }
+.avatar-panel .viewer header span { font-size:.7rem }
+.avatar-panel .lookbook { display:grid;grid-template-columns:1.25fr 1fr;gap:28px;align-items:center }
+.avatar-panel .runway { height:clamp(385px,74svh,740px);border-radius:15px;position:relative;isolation:isolate;display:grid;place-items:center;overflow:hidden }
+.avatar-panel .runway:after { content:"";position:absolute;inset:10px;border:1px solid #fffc;border-radius:10px;pointer-events:none }
+.avatar-panel .figure { position:absolute;inset:10px;display:grid;place-items:center }
+.avatar-panel .figure .definitions { position:absolute;overflow:hidden }
+.avatar-panel .figure svg:not(.definitions) { position:absolute;height:100%;width:100% }
+.avatar-panel .figure.close svg:not(.definitions) { width:100%;height:auto;aspect-ratio:1;max-height:100%;border-radius:50%;overflow:hidden }
+.avatar-panel .viewer-info h1 { font-size:clamp(1.8rem,4vw,2.45rem) }
+.avatar-panel .pieces { border-bottom:1px solid #e7d9df }
+.avatar-panel .pieces p { margin:0 0 8px;font-size:.88rem }
+@media(max-width:630px) {
+  .avatar-panel .viewer { width:min(440px,calc(100% - 20px));padding:8px 12px 12px }
+  .avatar-panel .viewer header { margin:0 3px 5px }
+  .avatar-panel .lookbook { grid-template-columns:1fr;gap:16px }
+  .avatar-panel .runway { height:clamp(300px,59svh,570px) }
+  .avatar-panel .viewer-info { display:grid;grid-template-columns:1fr auto;align-items:center;padding:0 4px }
+  .avatar-panel .viewer-info h1 { font-size:1.6rem;margin:0 }
+  .avatar-panel .viewer-info .copy { grid-column:2;grid-row:1 }
+  .avatar-panel .viewer-info :is(.segments,.pieces,input) { grid-column:1/-1 }
+  .avatar-panel .viewer-info .segments { margin:4px 0 0 }
+  .avatar-panel .viewer header span { font-size:.62rem }
+}
+.avatar-panel .profile-avatar { padding:0 20px;border-bottom:1px solid var(--border-light) }
+.avatar-panel .profile-avatar>summary { min-height:46px;padding-block:13px }
+.avatar-panel .profile-avatar>summary span { float:right;color:var(--pink);font-weight:500 }
+.avatar-panel .profile-avatar[open] { padding-bottom:16px }
+.avatar-panel .profile-avatar .runway { height:clamp(300px,59svh,580px) }
+.avatar-panel .profile-avatar .viewer-info h2 { margin:0 0 12px;font:600 1.9rem/1.12 Georgia,serif }
+.avatar-panel .profile-avatar [data-audience=portrait] .runway { height:clamp(245px,50svh,440px) }
+.avatar-panel .profile-avatar .appearance { margin-top:6px }
+.avatar-panel .profile-avatar form { margin:12px 0 0 }
+@media(max-width:630px) {
+  .avatar-panel .fashigram-profile { width:calc(100% - 16px) }
+  .avatar-panel .profile-avatar { padding-inline:12px }
+  .avatar-panel .profile-avatar .runway { height:clamp(260px,46svh,420px) }
+  .avatar-panel .profile-avatar .viewer-info h2 { margin:0;font-size:1.6rem }
+}
+
+
+/* Shared by the editor, saved thumbnails, profile and anonymous viewer. */
+.avatar-panel [data-scene=blush] { --scene:radial-gradient(ellipse at 50% 40%,#fffaf5 8%,#f6e0e4 70%,#edcbd5) }
+.avatar-panel [data-scene=garden] { --scene:radial-gradient(ellipse at 50% 31%,#fdfcf0,#e0eddb 56%,#afd3c1) }
+.avatar-panel [data-scene=pearl] { --scene:linear-gradient(118deg,#ede4d5,#fffdf6 32%,#f6efe3 67%,#e5dbc8) }
+.avatar-panel [data-scene=lilac] { --scene:radial-gradient(ellipse at 53% 42%,#fff8f9,#e6dff8 60%,#cdc3ec) }
+.avatar-panel [data-scene=dusk] { --scene:radial-gradient(circle at 20% 18%,#fff9 1px,transparent 1.6px) 0 0/77px 83px,
+  radial-gradient(circle at 73% 10%,#ffecbb8f 1px,transparent 1.6px) 0 0/125px 127px,
+  radial-gradient(ellipse at 50% 64%,#dbadbe,#8b7098 56%,#473452) }
+.avatar-panel #preview[data-scene],.avatar-panel .appearance[data-scene],.avatar-panel .runway[data-scene],.avatar-panel .outfit-preview[data-scene],.avatar-panel .portrait[data-scene],.avatar-panel #memberPortrait[data-scene] { background:var(--scene) }
+.avatar-panel .appearance[data-scene=dusk] :is(h2,p,small) { color:white;text-shadow:0 1px 3px #452a4b }
+
+.avatar-panel .avatar-heading { display:flex; justify-content:space-between; align-items:center; color:var(--pink); font-weight:700; gap:8px; margin-bottom:14px }
+.avatar-panel .avatar-heading span {font-size:12px; text-transform:uppercase; letter-spacing:.04em }
+.avatar-panel .viewer { margin:16px auto }
+
+.worn-badge { position:relative;display:inline-block;overflow:hidden;flex:none;border-radius:50%;background:#f6e0e4 }
+.worn-badge > svg { position:absolute;inset:0;width:100%;height:100% }
+.worn-badge > svg.definitions {width:0;height:0}
