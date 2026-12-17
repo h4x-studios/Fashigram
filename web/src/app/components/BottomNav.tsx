@@ -25,7 +25,7 @@ export default function BottomNav() {
                     Create
                 </Link>
                 <Link href="/circles" className={styles.item} aria-current={pathname.startsWith('/circles') ? 'page' : undefined}>
-                    <CircleIcon size={30} className={styles.circleIcon} animateOnHover />
+                    <CircleIcon className={styles.icon} />
                     Circles
                 </Link>
                 <Link href={loading || user ? '/profile/you' : '/auth/login'} className={styles.item} aria-current={profile ? 'page' : undefined}>

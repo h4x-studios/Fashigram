@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, type ReactNode } from 'react';
+import CircleIcon from './CircleIcon';
 import styles from './CreateCircleModal.module.css';
 
 interface CircleDialogProps {
@@ -14,8 +15,12 @@ export default function CircleDialog({ title, children, onClose }: CircleDialogP
     const ref = useRef<HTMLDialogElement>(null);
     useEffect(() => {
         const dialog = ref.current!;
+        const trigger = document.activeElement;
         dialog.showModal();
-        return () => dialog.close();
+        return () => {
+            dialog.close();
+            if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus({ preventScroll: true });
+        };
     }, []);
 
     return (
@@ -28,7 +33,7 @@ export default function CircleDialog({ title, children, onClose }: CircleDialogP
         >
             <div className={styles.content}>
                 <div className={styles.header}>
-                    <h2 id={titleId}>{title}</h2>
+                    <h2 id={titleId}><CircleIcon size={27} /> {title}</h2>
                     <button type="button" className={styles.closeButton} onClick={onClose} aria-label="Close">×</button>
                 </div>
                 {children}

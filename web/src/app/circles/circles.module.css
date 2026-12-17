@@ -9,6 +9,9 @@
 }
 
 .title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
     font-size: clamp(1.6rem, 4vw, 2rem);
     line-height: 1.15;
     letter-spacing: -0.035em;
@@ -125,7 +128,11 @@ a.row:hover h3 {
     cursor: pointer;
 }
 
-.primary svg, .inbox svg {
+.primary svg {
+    color: inherit;
+}
+
+.inbox svg {
     width: 19px;
     height: 19px;
 }

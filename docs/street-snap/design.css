@@ -8,7 +8,8 @@ button:focus-visible,a:focus-visible{z-index:5}
 body:has(dialog[open]){overflow:hidden}
 .logo{display:inline-flex;align-items:center;gap:5px;min-height:44px;letter-spacing:-.05em;font-size:25px;font-weight:900;line-height:1.2;color:var(--primary-pink)}
 .logo i{background:currentColor;width:40px;height:40px;mask:url(assets/fashi.svg) center / contain no-repeat}
-.brush{color:var(--primary-pink);overflow:visible;transform:rotate(-90deg)}
+.brush{color:var(--primary-pink);flex:none}
+#paneltitle{display:flex;align-items:center;gap:9px}
 .actions{display:flex;gap:8px}
 #layout{max-width:520px;margin:auto;background:var(--card-bg)}
 .container{width:100%;min-height:auto}
@@ -134,8 +135,8 @@ h1{font-size:22px;letter-spacing:-.04em}
 .previewPost img{width:105px;height:auto;border-radius:10px}
 .previewPost b,.previewPost small{display:block;margin-bottom:4px}
 .previewPost .textAct{margin-top:6px}
-.userSectionCircleButton,.deleteButton,.chipContainer:not(.declared) .styleBubble{background:var(--card-bg)}
-.userSectionCircleButton .brush,.chipContainer.declared .styleBubble{color:var(--primary-pink)}
+.deleteButton,.chipContainer:not(.declared) .styleBubble{background:var(--card-bg)}
+.chipContainer.declared .styleBubble{color:var(--primary-pink)}
 .gallery .modal button{background:#362f38;color:white}
 @media (max-height:440px){.gallery .frame{max-height:none;height:auto;aspect-ratio:4/5}}
 @media (hover:none){.board button:hover{outline:none}}

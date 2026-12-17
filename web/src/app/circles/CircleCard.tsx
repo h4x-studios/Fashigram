@@ -57,7 +57,7 @@ export default function CircleCard({ membership, userId, detail, onAccepted }: C
 
     const heading = (
         <>
-            <span aria-hidden="true"><CircleIcon size={detail ? 48 : 38} staticIcon /></span>
+            <CircleIcon size={detail ? 48 : 38} />
             <div className={styles.identity}>
                 <span className={styles.label}>{pending ? 'Invitation' : owner ? 'Owner' : 'Member'}</span>
                 {detail ? <h1 className={styles.title}>{circle.name}</h1> : <h3>{circle.name}</h3>}

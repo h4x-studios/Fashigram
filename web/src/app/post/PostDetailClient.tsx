@@ -150,12 +150,12 @@ export default function PostDetailView({ id }: { id: string }) {
                         <button
                             type="button"
                             aria-label="Add to Circle Spotlight"
+                            aria-haspopup="dialog"
                             onClick={() => setIsSpotlightModalOpen(true)}
                             className={styles.userSectionCircleButton}
                             title="Add to Circle Spotlight"
                         >
-                            <CircleIcon staticIcon size={18} />
-                            <span className={styles.plusIcon}>+</span>
+                            <CircleIcon size={36} withPlus />
                         </button>
                     </div>
                 </section>

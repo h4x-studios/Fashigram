@@ -3,7 +3,8 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { demoStore } from '../demo-store';
-import { ChevronRightIcon, PlusIcon } from '../components/Icons';
+import CircleIcon from '../components/CircleIcon';
+import { ChevronRightIcon } from '../components/Icons';
 import CreateCircleModal from '../components/CreateCircleModal';
 import CircleAccess from './CircleAccess';
 import CircleCard, { type Membership } from './CircleCard';
@@ -13,7 +14,7 @@ export default function CircleDirectory({ invitations = false }: { invitations?:
     return (
         <main className={styles.container}>
             <div>
-                <h1 className={styles.title}>{invitations ? 'Pending invites' : 'Circles'}</h1>
+                <h1 className={styles.title}><CircleIcon size={34} /> {invitations ? 'Pending invites' : 'Circles'}</h1>
                 <p className={styles.description}>{invitations
                     ? 'Accept an invitation to see the looks a circle has chosen.'
                     : 'Collect looks with people who share your style.'}</p>
@@ -53,7 +54,7 @@ function MembershipList({ userId, invitations }: { userId: string; invitations: 
     return (
         <>
             {invitations ? (
-                <Link className={styles.textButton} href="/circles">My circles</Link>
+                <Link className={styles.textButton} href="/circles"><CircleIcon size={20} /> My circles</Link>
             ) : (
                 <Link className={styles.inbox} href="/circles/invites">
                     <span>Pending invites</span>
@@ -65,7 +66,7 @@ function MembershipList({ userId, invitations }: { userId: string; invitations: 
                 <h2 className={styles.sectionTitle}>{invitations ? 'Invitations' : 'My circles'}</h2>
                 {!invitations && (
                     <button className={styles.primary} onClick={() => setCreating(true)}>
-                        <PlusIcon /> Create circle
+                        <CircleIcon size={22} withPlus /> Create circle
                     </button>
                 )}
             </div>

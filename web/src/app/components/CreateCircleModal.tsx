@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { demoStore } from '../demo-store';
 import { CircleSetupError } from '../supabase-store';
 import CircleAccess from '../circles/CircleAccess';
+import CircleIcon from './CircleIcon';
 import CircleDialog from './CircleDialog';
 import styles from '../circles/circles.module.css';
 
@@ -84,6 +85,7 @@ export function CreateCircleForm({ userId, onCreated }: CreateCircleFormProps) {
             </label>
             {error && <p role="alert" className={styles.error}>{error}</p>}
             <button className={styles.primary} disabled={!name.trim() || busy}>
+                <CircleIcon size={22} withPlus />
                 {createdId ? busy ? 'Joining…' : 'Retry joining' : busy ? 'Creating…' : 'Create circle'}
             </button>
         </form>

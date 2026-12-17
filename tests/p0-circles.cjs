@@ -154,9 +154,19 @@ async function test() {
     const alert = page.getByRole('alert').filter({ hasText: /retry|could not/i });
     const narrow = async () => assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     const dialog = page.getByRole('dialog', { name: 'Add to Circle Spotlight' });
+    const spotlightButton = button('Add to Circle Spotlight');
+    const checkCircleIcon = async container => {
+      const icon = container.locator('svg[aria-hidden="true"]');
+      await shown(icon);
+      const { width, height } = await icon.boundingBox();
+      assert(width >= 20 && width === height);
+      await absent(icon.locator('filter'));
+    };
     const showChooser = async () => {
-      await button('Add to Circle Spotlight').click();
+      await checkCircleIcon(spotlightButton);
+      await spotlightButton.click();
       await shown(dialog);
+      await checkCircleIcon(heading('Add to Circle Spotlight'));
       return dialog.getByRole('button', { name: /Street style/ });
     };
     const openPost = async () => {
@@ -179,6 +189,8 @@ async function test() {
 
     account = 'owner';
     await go('/circles');
+    await checkCircleIcon(link('Circles'));
+    await checkCircleIcon(heading('Circles'));
     await button('Create circle').click();
     const create = page.getByRole('dialog', { name: 'Create a circle' });
     await create.getByLabel('Circle name').fill(circle.name);
@@ -242,6 +254,7 @@ async function test() {
     assert.equal(spotlight.added_by_user_id, account);
     await page.keyboard.press('Escape');
     await dialog.waitFor({ state: 'hidden' });
+    assert(await spotlightButton.evaluate(el => document.activeElement === el), 'Return focus to the post action');
     await go('/circles/street');
     const tile = page.getByRole('link', { name: /@designer/ });
     await shown(tile);

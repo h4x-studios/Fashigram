@@ -4,6 +4,7 @@ import { useState, useEffect, type FormEvent } from 'react';
 import Link from 'next/link';
 import { demoStore, type PostData } from '../../demo-store';
 import PostTile from '../../feed/PostTile';
+import CircleIcon from '../../components/CircleIcon';
 import CircleAccess from '../CircleAccess';
 import CircleCard, { type Membership } from '../CircleCard';
 import styles from '../circles.module.css';
@@ -51,9 +52,9 @@ function CircleDetail({ circleId, userId }: { circleId: string; userId: string }
     if (!view) return <p role="status">Loading circle…</p>;
     if (!view.membership) return (
         <div className={styles.notice}>
-            <h1 className={styles.title}>Circle unavailable</h1>
+            <h1 className={styles.title}><CircleIcon size={34} /> Circle unavailable</h1>
             <p>You need an invitation to join a circle.</p>
-            <Link href="/circles" className={styles.secondary}>My circles</Link>
+            <Link href="/circles" className={styles.secondary}><CircleIcon size={20} /> My circles</Link>
         </div>
     );
 

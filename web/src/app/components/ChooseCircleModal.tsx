@@ -82,7 +82,7 @@ function SpotlightChoices({ postId, userId }: { postId: string; userId: string }
             {choices?.length === 0 && (
                 <>
                     <p>Create a circle or accept an invitation to share this look.</p>
-                    <Link href="/circles" className={circles.secondary}>My circles</Link>
+                    <Link href="/circles" className={circles.secondary}><CircleIcon size={20} /> My circles</Link>
                 </>
             )}
             {choices?.map(choice => {
@@ -98,7 +98,7 @@ function SpotlightChoices({ postId, userId }: { postId: string; userId: string }
                         disabled={!!busyId || readOnly}
                         onClick={() => toggle(choice)}
                     >
-                        <CircleIcon staticIcon size={32} />
+                        <CircleIcon />
                         <span className={styles.name}>{circle.name}</span>
                         <span className={styles.action}>
                             {busyId === circle.id ? 'Saving…' : readOnly ? 'Already in Spotlight' : addedBy ? 'Remove' : 'Add'}

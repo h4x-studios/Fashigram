@@ -194,11 +194,6 @@ button, input, select, textarea {
     height: 26px;
 }
 
-.circleIcon {
-    margin-block: -2px;
-    color: var(--primary-pink);
-}
-
 .fab {
     display: grid;
     place-items: center;
@@ -367,45 +362,21 @@ button, input, select, textarea {
     gap: 4px;
 }
 
-/* Circle Icon Button in User Section */
 .userSectionCircleButton {
-    position: relative;
     width: 44px;
     height: 44px;
+    display: grid;
+    place-items: center;
+    flex: none;
+    border: none;
     border-radius: 50%;
-    background: var(--card-bg);
-    border: 1px solid var(--control-border);
-    display: flex;
-    align-items: center;
-    justify-content: center;
+    background: transparent;
     cursor: pointer;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-    transition: all 0.2s;
-    padding: 0;
-    flex-shrink: 0;
 }
 
-.userSectionCircleButton:hover {
-    background: var(--card-bg);
-    transform: scale(1.1);
-    border-color: var(--primary-pink);
-}
-
-.userSectionCircleButton .plusIcon {
-    position: absolute;
-    bottom: -2px;
-    right: -2px;
-    font-size: 14px;
-    font-weight: bold;
-    color: var(--primary-pink);
-    background: var(--card-bg);
-    border-radius: 50%;
-    width: 16px;
-    height: 16px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    line-height: 1;
+.userSectionCircleButton:hover,
+.userSectionCircleButton:focus-visible {
+    background: var(--accent-soft);
 }
 
 .deleteButton {

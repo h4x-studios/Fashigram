@@ -269,7 +269,8 @@ const samplePost=()=> $('layout').hidden?'<p>Post removed from preview.</p>':`<b
 const act=(id,label)=>`<button class="primary" data-act="${id}">${label}</button>`;
 const titles={home:'Home',profile:'@mika',style:'Punk',create:'Share a look',circles:'Circles',spotlight:'Add to Circle Spotlight',suggest:'Suggest a style',delete:'Delete post?'};
 function openPanel(id){
- $('paneltitle').textContent=titles[id];
+ $('panelName').textContent=titles[id];
+ $('paneltitle').firstElementChild.toggleAttribute('hidden',id!=='circles' && id!=='spotlight');
  const sample=samplePost();
  const panels={
    home:'<p>Latest looks · Offline preview</p>'+sample,
