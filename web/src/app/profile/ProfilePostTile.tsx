@@ -1,18 +1,12 @@
-"use client";
-
+import LookImage from "../feed/LookImage";
+import Link from "next/link";
 import styles from "./profile.module.css";
-import { PostData } from "../demo-store";
+import type { PostData } from "../demo-store";
 
-interface ProfilePostTileProps {
-    post: PostData;
-    onClick: () => void;
-}
-
-export default function ProfilePostTile({ post, onClick }: ProfilePostTileProps) {
+export default function ProfilePostTile({ post }: { post: PostData }) {
     return (
-        <div className={styles.tile} onClick={onClick}>
-            <img src={post.images[0]} alt={`Post by ${post.username}`} />
-            <div className={styles.tileOveraly} />
-        </div>
+        <Link href={`/post/${post.id}`} className={styles.tile}>
+            <LookImage src={post.images[0]} alt={post.descriptions?.[0] || `${post.style} by @${post.username}`} sizes="(min-width: 840px) 264px, 31vw" />
+        </Link>
     );
 }

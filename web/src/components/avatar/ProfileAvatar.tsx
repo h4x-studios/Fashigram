@@ -9,10 +9,10 @@ export function ProfileAvatar({username,isOwner}:{username:string;isOwner:boolea
   const member=isOwner&&user?.username===username&&!user.is_placeholder_username?user.id:null;
   const {view}=usePublicAvatar(member?null:'/api/avatars/profile/'+encodeURIComponent(username));
   if(member){
-    return <div className="avatar-panel"><details className="profile-avatar">
-      <summary>My avatar</summary>
+    return <div className="avatar-panel"><details open className="profile-avatar">
+      <summary>My avatar <span>Owner preview</span></summary>
       <ActiveAvatar member={member} key={member}/>
-      <form method="post" action="/auth/dressing-room"><button>Open Dressing Room</button></form>
+      <form method="post" action="/auth/dressing-room"><button>Open Dressing Room in Coordex</button></form>
     </details></div>;
   }
   if(!view) return null;

@@ -1,23 +1,23 @@
-"use client";
-
+import Link from "next/link";
 import styles from "./PostTile.module.css";
-import { PostData } from "../demo-store";
+import type { PostData } from "../demo-store";
+import LookImage from "./LookImage";
+import { StackIcon } from "../components/Icons";
 
-interface PostTileProps {
-    post: PostData;
-    onClick: () => void;
-}
-
-export default function PostTile({ post, onClick }: PostTileProps) {
+export default function PostTile({ post }: { post: PostData }) {
     return (
-        <div className={styles.tile} onClick={onClick}>
+        <Link href={`/post/${post.id}`} className={styles.tile}>
             <div className={styles.imageContainer}>
-                <img src={post.images[0]} alt={`${post.style} by ${post.username}`} />
+                <LookImage src={post.images[0]} alt={post.descriptions?.[0] || ""}
+                    sizes="(min-width: 1100px) 320px, (min-width: 660px) 32vw, 46vw" />
+                {post.images.length > 1 && <span className={styles.count} aria-label={`${post.images.length} photos`}>
+                    <StackIcon /> {post.images.length}
+                </span>}
             </div>
-            <div className={styles.info}>
-                <span className={styles.style}>{post.style}</span>
-                <span className={styles.username}>@{post.username}</span>
-            </div>
-        </div>
+            <strong>{post.style}</strong>
+            <span className={styles.meta}>@{post.username}
+                {post.countryName && post.countryName !== "Everywhere" && ` · ${post.countryName}`}
+            </span>
+        </Link>
     );
 }

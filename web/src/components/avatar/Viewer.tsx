@@ -67,12 +67,12 @@ export function Sharing({member}:{member:string}){
   const url=viewerPath+saved?.ref;
   const changed=saved&&(choice!==saved.audience||listed!==saved.onProfile);
   return <details className="sharing">
-    <summary>{brand} sharing <span>{saved?(live?options[saved.audience]:'Hidden'):'…'}</span></summary>
+    <summary>{brand} sharing <span>{saved?(live?options[saved.audience]+(saved.onProfile?' · On profile':' · Link only'):'Hidden'):'…'}</span></summary>
     {saved&&<>
       <p>When sharing is on, anyone with the link can see your active avatar and future changes.
         Saved looks stay private. Choose visibility separately in each app.</p>
       <fieldset disabled={busy}>
-        <legend>Show on {brand}</legend>
+        <legend>Anyone with the link can see</legend>
         <div className="segments">
           {Object.entries(options).map(([key,label])=>
             <label key={key}><input type="radio" name="audience" value={key}
@@ -80,7 +80,7 @@ export function Sharing({member}:{member:string}){
         </div>
 
         {!false&&<label className="closet"><input type="checkbox" checked={listed}
-          onChange={e=>setListed(e.target.checked)}/>Show on my public Fashigram profile</label>}
+          onChange={e=>setListed(e.target.checked)}/>Also show on my public Fashigram profile</label>}
         {!false&&listed&&choice==='hidden'&&<p>Your profile avatar stays hidden until you choose Portrait or Full body.</p>}
         {false&&!enabled&&choice!=='hidden'&&<p>The viewer stays hidden while your public closet is off. Enabling your closet in Settings will also show this avatar on it.</p>}
         {changed&&<button type="button" onClick={()=>settings(true)}>Save sharing</button>}

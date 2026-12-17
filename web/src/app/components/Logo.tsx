@@ -1,4 +1,3 @@
-import Image from 'next/image';
 import Link from 'next/link';
 
 interface LogoProps {
@@ -8,62 +7,26 @@ interface LogoProps {
     color?: string;
 }
 
-export default function Logo({ variant = 'full', size = 32, clickable = true, color = 'var(--text-primary)' }: LogoProps) {
-    // Always use the icon image
-    const logoSrc = '/logo/logo-transparent.png';
-    const alt = 'Fashigram';
-
-    // Check if we are in "white mode" (sidebar) based on the passed color prop
-    const isWhite = color === 'white' || color === '#ffffff' || color === '#fff';
-
-    const logoContent = (
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <div style={{
-                position: 'relative',
-                width: size,
-                height: size,
-                // Nudge icon down slightly to align its visual center (circle) with the text cap height
-                transform: 'translateY(2px)'
-            }}>
-                <Image
-                    src={logoSrc}
-                    alt={alt}
-                    fill
-                    style={{ objectFit: 'contain' }}
-                    priority
-                />
-            </div>
+export default function Logo({ variant = 'full', size = 32, clickable = true, color = 'var(--primary-pink)' }: LogoProps) {
+    const content = (
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, minHeight: 44 }}>
+            <span aria-hidden="true" style={{
+                width: size, height: size, flex: 'none', backgroundColor: color,
+                mask: 'url(/logo/compact-mask.svg) center / contain no-repeat'
+            }} />
             {variant === 'full' && (
                 <span style={{
-                    fontFamily: 'var(--font-outfit)',
-                    fontWeight: 800,
-                    fontSize: Math.max(22, size * 0.55), // Reverted to smaller relative size
-                    background: isWhite ? 'none' : 'linear-gradient(135deg, #E91E63 0%, #C2185B 100%)',
-                    WebkitBackgroundClip: isWhite ? 'unset' : 'text',
-                    WebkitTextFillColor: isWhite ? 'white' : 'transparent',
-                    color: color,
-                    letterSpacing: '-0.03em',
-                    lineHeight: '1.2',
-                    paddingBottom: '2px', // Reduced padding
-                    textShadow: isWhite ? '0 2px 4px rgba(0,0,0,0.1)' : 'none',
-                    display: 'inline-block',
-                    // Text is naturally centered by flex, but cap-height alignment often needs text to sit 'lower' or icon 'lower'
-                    // We nudged icon down, so we keep text neutral or slight adjust
-                    transform: 'translateY(0px)'
+                    fontWeight: 900,
+                    fontSize: Math.max(22, size * 0.625),
+                    letterSpacing: '-0.05em',
+                    lineHeight: 1.2,
+                    color,
                 }}>
                     Fashigram
                 </span>
             )}
-        </div>
+        </span>
     );
 
-    if (clickable) {
-        return (
-            <Link href="/" style={{ textDecoration: 'none', color: 'inherit' }}>
-                {logoContent}
-            </Link>
-        );
-    }
-
-    return logoContent;
+    return clickable ? <Link href="/" aria-label="Fashigram home">{content}</Link> : content;
 }

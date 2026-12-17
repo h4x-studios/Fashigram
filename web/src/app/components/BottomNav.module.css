@@ -3,96 +3,94 @@
     bottom: 0;
     left: 0;
     right: 0;
-    height: 72px;
-    /* Taller for better touch targets */
+    height: var(--nav-height);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
     background: var(--card-bg);
     border-top: 1px solid var(--border-light);
-    display: flex;
-    justify-content: center;
-    /* Center the inner container */
-    align-items: center;
-    padding-bottom: env(safe-area-inset-bottom);
-    /* iOS Safe Area */
     z-index: 1000;
     box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.03);
 }
 
 .navInner {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    /* Center the items */
-    gap: clamp(24px, 8vw, 80px);
-    /* Responsive gap that scales with viewport */
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     width: 100%;
     max-width: 480px;
-    /* Tighter constraint for better grouping */
-    padding: 0 16px;
+    margin: 0 auto;
+    padding: 0 8px;
     height: 100%;
 }
 
 .item {
     display: flex;
+    flex-direction: column;
     align-items: center;
     justify-content: center;
-    width: 64px;
-    /* Larger touch target */
-    height: 100%;
+    gap: 4px;
+    min-height: 44px;
+    border-radius: var(--radius-sm);
     color: var(--text-secondary);
-    transition: color 0.2s;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    line-height: 1.2;
 }
 
-.item:active {
-    opacity: 0.7;
+.item:hover {
+    background: var(--background-secondary);
 }
 
-.active {
+.item:focus-visible {
+    outline-offset: -4px;
+}
+
+.item[aria-current] {
     color: var(--primary-pink);
+    font-weight: 700;
+    text-decoration: underline;
+    text-underline-offset: 3px;
 }
 
 .icon {
-    width: clamp(28px, 5vw, 32px);
-    /* Scale between 28-32px based on viewport */
-    height: clamp(28px, 5vw, 32px);
+    width: 26px;
+    height: 26px;
 }
 
-.circleIconContainer {
-    width: clamp(34px, 6vw, 38px);
-    /* Slightly larger than other icons */
-    height: clamp(34px, 6vw, 38px);
-}
-
-.fabContainer {
-    position: relative;
-    top: -20px;
-    /* Floating slightly above */
-    width: 56px;
-    height: 56px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
+.circleIcon {
+    margin-block: -2px;
+    color: var(--primary-pink);
 }
 
 .fab {
-    width: 60px;
-    /* Larger FAB */
-    height: 60px;
+    display: grid;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    margin-top: -22px;
+    background: var(--action-bg);
+    color: var(--action-ink);
     border-radius: 50%;
-    background: var(--primary-pink);
-    color: white;
-    box-shadow: 0 4px 12px rgba(233, 30, 99, 0.4);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
-    transition: transform 0.1s;
+    box-shadow: 0 2px 8px rgba(194, 24, 91, 0.25);
 }
 
-.fab:active {
-    transform: scale(0.95);
+.item:active .fab {
+    transform: scale(0.96);
 }
 
-.fabIcon {
-    width: 32px;
-    height: 32px;
+@media (min-width: 1100px) {
+    .nav {
+        top: 0;
+        bottom: auto;
+        left: auto;
+        right: max(5vw, calc(50vw - 640px));
+        height: var(--header-height);
+        border: 0;
+        background: none;
+        padding: 0;
+        box-shadow: none;
+    }
+    .navInner { display: flex; gap: 22px; max-width: none; }
+    .item { flex-direction: row; font-size: 15px; gap: 7px; }
+    .icon { width: 23px; height: 23px; }
+    .fab { margin: 0; width: 30px; height: 30px; }
+    .fab svg { width: 20px; }
 }

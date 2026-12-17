@@ -10,6 +10,8 @@ export async function POST(req: Request) {
     const url = new URL(coordex + '/auth/fashigram/');
     url.search = new URLSearchParams({state, challenge}).toString();
     const res = NextResponse.redirect(url, {status:303, headers:privateHeaders});
-    res.cookies.set('__Host-fg-login', state + '.' + verifier, {...cookieOptions,maxAge:600});
+    // Bind the single supported return destination to this login attempt.
+    const intent = new URL(req.url).searchParams.get('next') === '/create' ? '.create' : '';
+    res.cookies.set('__Host-fg-login', state + '.' + verifier + intent, {...cookieOptions,maxAge:600});
     return res;
 }

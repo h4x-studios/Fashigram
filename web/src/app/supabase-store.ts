@@ -1,15 +1,28 @@
 import { currentMember, supabase } from '@/supabase/config';
 import { PostData, StyleVote, User, Circle, CircleMember, SpotlightEntry } from './types';
 
-// Helper to map DB Post to App PostData
-const mapPost = (dbPost: any): PostData => {
+interface PostRow {
+    id: string;
+    user_id: string;
+    user: { username: string; avatar_url: string | null } | null;
+    country_name?: string;
+    declared_genre: string;
+    substyle?: string;
+    caption?: string;
+    created_at: string;
+    post_images: { url: string; order_index: number; description?: string | null }[] | null;
+}
+
+const mapPost = (dbPost: PostRow): PostData => {
+    const photos = [...(dbPost.post_images ?? [])].sort((a, b) => a.order_index - b.order_index);
     return {
         id: dbPost.id,
         userId: dbPost.user_id,
         username: dbPost.user?.username || 'unknown',
-        avatarUrl: dbPost.user?.avatar_url || 'https://api.dicebear.com/7.x/avataaars/svg?seed=unknown',
+        avatarUrl: dbPost.user?.avatar_url ?? undefined,
         countryName: dbPost.country_name,
-        images: dbPost.post_images ? dbPost.post_images.map((img: any) => img.url) : [],
+        images: photos.map(img => img.url),
+        descriptions: photos.map(img => img.description ?? ''),
         style: dbPost.declared_genre,
         substyle: dbPost.substyle,
         caption: dbPost.caption,
@@ -25,21 +38,14 @@ export class SupabaseStore {
             .select(`
                 *,
                 user:fg_users(username, avatar_url),
-                post_images:fg_post_images(url, order_index)
+                post_images:fg_post_images(url, order_index, description)
             `)
-            .order('created_at', { ascending: false });
+            .order('created_at', { ascending: false })
+            .overrideTypes<PostRow[], { merge: false }>();
 
-        if (error) {
-            console.error('Error fetching posts:', error);
-            return [];
-        }
+        if (error || !data) throw new Error('Unable to load the feed.');
 
-        return data.map(p => {
-            if (p.post_images) {
-                p.post_images.sort((a: any, b: any) => (a.order_index || 0) - (b.order_index || 0));
-            }
-            return mapPost(p);
-        });
+        return data.map(mapPost);
     }
 
     async getPost(id: string): Promise<PostData | null> {
@@ -48,62 +54,34 @@ export class SupabaseStore {
             .select(`
                 *,
                 user:fg_users(username, avatar_url),
-                post_images:fg_post_images(url, order_index)
+                post_images:fg_post_images(url, order_index, description)
             `)
             .eq('id', id)
-            .single();
+            .single<PostRow>();
 
-        if (error) return null;
-
-        if (data.post_images) {
-            data.post_images.sort((a: any, b: any) => (a.order_index || 0) - (b.order_index || 0));
-        }
+        if (error || !data) return null;
         return mapPost(data);
     }
 
-    async savePost(post: PostData): Promise<string> {
-        const user = await currentMember();
-        if (!user) throw new Error("Not authenticated");
-
-        const { data: postData, error: postError } = await supabase
-            .from('posts')
-            .insert({
-                user_id: user.id,
-                declared_genre: post.style,
-                caption: post.caption,
-                country_name: post.countryName
+    async savePost(post: PostData & { credits?: import('./credits/model').Credits }): Promise<string> {
+        const response = await fetch('/api/posts', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                key: post.id,
+                credits: post.credits,
+                style: post.style,
+                substyle: post.substyle,
+                caption: post.caption ?? '',
+                country: post.countryName || 'Everywhere',
+                images: post.images.map((url, index) => ({ url, path: post.imagePaths?.[index], description: post.descriptions?.[index]?.trim() || undefined }))
             })
-            .select()
-            .single();
-
-        if (postError) throw postError;
-
-        if (post.images.length > 0) {
-            const imageInserts = post.images.map((url, idx) => ({
-                post_id: postData.id,
-                url: url,
-                storage_path: post.imagePaths?.[idx] || url.split('/').pop() || 'unknown',
-                order_index: idx
-            }));
-
-            const { error: imgError } = await supabase
-                .from('post_images')
-                .insert(imageInserts);
-            if (imgError) {
-                console.error("Error saving images", imgError);
-                throw new Error("Failed to save post images: " + imgError.message);
-            }
-        }
-
-        await this.addVote({
-            postId: postData.id,
-            style: post.style,
-            userId: user.id,
-            voteType: 'DECLARED',
-            createdAt: new Date().toISOString()
         });
-
-        return postData.id;
+        if (!response.ok && post.credits && [403,409].includes(response.status)) throw new Error('credits');
+        if (!response.ok) throw new Error('Unable to publish this look.');
+        const result = await response.json();
+        if (typeof result?.id !== 'string') throw new Error('Missing post ID.');
+        return result.id;
     }
 
     async deletePost(id: string): Promise<boolean> {
@@ -137,18 +115,14 @@ export class SupabaseStore {
             .select(`
                 *,
                 user:fg_users!inner(username, avatar_url),
-                post_images:fg_post_images(url, order_index)
+                post_images:fg_post_images(url, order_index, description)
             `)
             .eq('user.username', username)
-            .order('created_at', { ascending: false });
+            .order('created_at', { ascending: false })
+            .overrideTypes<PostRow[], { merge: false }>();
 
         if (error) return [];
-        return data.map(p => {
-            if (p.post_images) {
-                p.post_images.sort((a: any, b: any) => (a.order_index || 0) - (b.order_index || 0));
-            }
-            return mapPost(p);
-        });
+        return data.map(mapPost);
     }
 
     // VOTES
@@ -158,8 +132,8 @@ export class SupabaseStore {
             .select('*')
             .eq('post_id', postId);
 
-        if (error) return [];
-        return data.map((v: any) => ({
+        if (error) throw new Error('Unable to load votes.');
+        return data.map(v => ({
             postId: v.post_id,
             style: v.genre,
             userId: v.user_id,
@@ -189,11 +163,12 @@ export class SupabaseStore {
     }
 
     async getVoteCountForStyle(postId: string, style: string): Promise<number> {
-        const { count } = await supabase
+        const { count, error } = await supabase
             .from('post_genre_votes')
             .select('*', { count: 'exact', head: true })
-            .match({ post_id: postId, genre: style });
-        return count || 0;
+            .match({ post_id: postId, genre: style, vote_type: 'DECLARED' });
+        if (error || count === null) throw new Error('Unable to rank the feed.');
+        return count;
     }
 
     async hasUserVotedForStyle(postId: string, style: string, userId: string): Promise<boolean> {
@@ -216,45 +191,67 @@ export class SupabaseStore {
     }
 
     // Circles Implementation
+    async getCircleMemberships(userId: string, circleId?: string, activeOnly = false) {
+        const query = supabase
+            .from('circle_members')
+            .select('role, status, circles:fg_circles(*)')
+            .eq('user_id', userId);
+        if (circleId) query.eq('circle_id', circleId);
+        if (activeOnly) query.eq('status', 'ACTIVE');
+        const { data, error } = await query.overrideTypes<
+            Array<Pick<CircleMember, 'role' | 'status'> & { circles: Circle | null }>,
+            { merge: false }
+        >();
+
+        if (error) throw error;
+        return data.flatMap(({ circles, role, status }) =>
+            circles ? [{ circle: circles, role, status }] : []
+        );
+    }
+
     async getCirclesForUser(userId: string): Promise<Circle[]> {
+        const memberships = await this.getCircleMemberships(userId, undefined, true);
+        return memberships.map(({ circle }) => circle);
+    }
+
+    async acceptCircleInvite(circleId: string, userId: string): Promise<boolean> {
         const { data, error } = await supabase
             .from('circle_members')
-            .select('circles:fg_circles(*)')
-            .eq('user_id', userId)
-            .eq('status', 'ACTIVE');
-
-        if (error || !data) return [];
-        return data.map((d: any) => d.circles).filter(Boolean);
+            .update({ status: 'ACTIVE', joined_at: new Date().toISOString() })
+            .match({ circle_id: circleId, user_id: userId, role: 'MEMBER', status: 'INVITED' })
+            .select('circle_id');
+        return !error && data?.length === 1 && data[0].circle_id === circleId;
     }
 
     async createCircle(name: string, description: string | undefined, ownerUserId: string): Promise<Circle> {
-        const { data: circle, error: circleError } = await supabase
+        const { data: circle, error } = await supabase
             .from('circles')
-            .insert({
-                name,
-                description,
-                owner_user_id: ownerUserId
-            })
+            .insert({ name, description, owner_user_id: ownerUserId })
             .select()
             .single();
+        if (error) throw error;
 
-        if (circleError) throw circleError;
-
-        // Automatically add owner as ACTIVE member
-        const { error: memberError } = await supabase
-            .from('circle_members')
-            .insert({
-                circle_id: circle.id,
-                user_id: ownerUserId,
-                role: 'OWNER',
-                status: 'ACTIVE',
-                invited_by_user_id: ownerUserId,
-                joined_at: new Date().toISOString()
-            });
-
-        if (memberError) throw memberError;
-
+        // Preserve the new ID so retrying a failed membership write cannot create a second circle.
+        try {
+            await this.addCircleOwner(circle.id, ownerUserId);
+        } catch {
+            throw new CircleSetupError(circle.id);
+        }
         return circle;
+    }
+
+    async addCircleOwner(circleId: string, ownerUserId: string): Promise<void> {
+        const { error } = await supabase.from('circle_members').insert({
+            circle_id: circleId,
+            user_id: ownerUserId,
+            role: 'OWNER',
+            status: 'ACTIVE',
+            invited_by_user_id: ownerUserId,
+            joined_at: new Date().toISOString()
+        });
+        if (!error) return;
+        if (error.code === '23505' && await this.isCircleMember(circleId, ownerUserId)) return;
+        throw error;
     }
 
     async getCircle(circleId: string): Promise<Circle | null> {
@@ -272,12 +269,13 @@ export class SupabaseStore {
         const user = await currentMember();
         if (!user) return false;
 
-        const { error } = await supabase
+        const { data, error } = await supabase
             .from('circles')
             .update({ name, description, updated_at: new Date().toISOString() })
-            .match({ id: circleId, owner_user_id: user.id });
+            .match({ id: circleId, owner_user_id: user.id })
+            .select('id');
 
-        return !error;
+        return !error && data?.length === 1 && data[0].id === circleId;
     }
 
     async getCircleMembers(circleId: string, status: 'ACTIVE' | 'INVITED' = 'ACTIVE'): Promise<CircleMember[]> {
@@ -286,8 +284,7 @@ export class SupabaseStore {
             .select('*')
             .eq('circle_id', circleId)
             .eq('status', status);
-
-        if (error) return [];
+        if (error) throw error;
         return data;
     }
 
@@ -296,16 +293,13 @@ export class SupabaseStore {
             .from('circle_members')
             .select('*', { count: 'exact', head: true })
             .match({ circle_id: circleId, user_id: userId, status: 'ACTIVE' });
-
         return (count || 0) > 0;
     }
 
     async inviteToCircle(circleId: string, username: string, invitedByUserId: string): Promise<boolean> {
-        // 1. Get user by username
         const user = await this.getUser(username);
-        if (!user) return false;
+        if (!user || user.id === invitedByUserId) return false;
 
-        // 2. Insert invite
         const { error } = await supabase
             .from('circle_members')
             .insert({
@@ -320,34 +314,33 @@ export class SupabaseStore {
     }
 
     async addToSpotlight(postId: string, circleId: string, userId: string): Promise<boolean> {
-        const { error } = await supabase
+        const { data, error } = await supabase
             .from('spotlight_entries')
-            .insert({
-                post_id: postId,
-                circle_id: circleId,
-                added_by_user_id: userId
-            });
-
-        return !error;
+            .insert({ post_id: postId, circle_id: circleId, added_by_user_id: userId })
+            .select('circle_id');
+        return !error && data?.length === 1 && data[0].circle_id === circleId;
     }
 
     async removeFromSpotlight(postId: string, circleId: string): Promise<boolean> {
-        const { error } = await supabase
+        const { data, error } = await supabase
             .from('spotlight_entries')
             .delete()
-            .match({ post_id: postId, circle_id: circleId });
+            .match({ post_id: postId, circle_id: circleId })
+            .select('circle_id');
+        return !error && data?.length === 1 && data[0].circle_id === circleId;
+    }
 
-        return !error;
+    async getPostSpotlights(postId: string): Promise<Pick<SpotlightEntry, 'circle_id' | 'added_by_user_id'>[]> {
+        const { data, error } = await supabase
+            .from('spotlight_entries')
+            .select('circle_id, added_by_user_id')
+            .eq('post_id', postId);
+        if (error) throw error;
+        return data;
     }
 
     async getCirclesWithPostInSpotlight(postId: string): Promise<string[]> {
-        const { data, error } = await supabase
-            .from('spotlight_entries')
-            .select('circle_id')
-            .eq('post_id', postId);
-
-        if (error || !data) return [];
-        return data.map(d => d.circle_id);
+        return (await this.getPostSpotlights(postId)).map(item => item.circle_id);
     }
 
     async getSpotlightPostsForCircle(circleId: string): Promise<PostData[]> {
@@ -357,20 +350,22 @@ export class SupabaseStore {
                 posts:fg_posts(
                     *,
                     user:fg_users(username, avatar_url),
-                    post_images:fg_post_images(url, order_index)
+                    post_images:fg_post_images(url, order_index, description)
                 )
             `)
-            .eq('circle_id', circleId);
+            .eq('circle_id', circleId)
+            .order('added_at', { ascending: false })
+            .overrideTypes<Array<{ posts: PostRow | null }>, { merge: false }>();
+        if (error) throw error;
 
-        if (error || !data) return [];
+        // Author and image order always come from the original post, never its curator.
+        return data.flatMap(({ posts }) => posts ? [mapPost(posts)] : []);
+    }
+}
 
-        return data.map((d: any) => {
-            const p = d.posts;
-            if (p.post_images) {
-                p.post_images.sort((a: any, b: any) => (a.order_index || 0) - (b.order_index || 0));
-            }
-            return mapPost(p);
-        });
+export class CircleSetupError extends Error {
+    constructor(readonly circleId: string) {
+        super('Circle created. Retry joining it as the owner.');
     }
 }
 

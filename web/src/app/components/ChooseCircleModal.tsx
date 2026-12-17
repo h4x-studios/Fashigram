@@ -1,9 +1,13 @@
 "use client";
 
-import { useState, useEffect } from 'react';
-import { demoStore, Circle } from '../demo-store';
-import { useAuth } from '../contexts/AuthContext';
+import Link from 'next/link';
+import { useEffect, useRef, useState } from 'react';
+import { demoStore } from '../demo-store';
+import CircleAccess from '../circles/CircleAccess';
+import type { Membership } from '../circles/CircleCard';
+import CircleDialog from './CircleDialog';
 import CircleIcon from './CircleIcon';
+import circles from '../circles/circles.module.css';
 import styles from './ChooseCircleModal.module.css';
 
 interface ChooseCircleModalProps {
@@ -13,85 +17,106 @@ interface ChooseCircleModalProps {
 }
 
 export default function ChooseCircleModal({ postId, isOpen = true, onClose }: ChooseCircleModalProps) {
-    const { user } = useAuth();
-    const [circles, setCircles] = useState<Circle[]>([]);
-    const [spotlightedIn, setSpotlightedIn] = useState<string[]>([]);
-    const [loading, setLoading] = useState(false);
+    if (!isOpen) return null;
+    return (
+        <CircleDialog title="Add to Circle Spotlight" onClose={onClose}>
+            <CircleAccess>{userId => (
+                <SpotlightChoices key={postId} postId={postId} userId={userId} />
+            )}</CircleAccess>
+        </CircleDialog>
+    );
+}
+
+type Choice = Membership & { addedBy?: string };
+
+function SpotlightChoices({ postId, userId }: { postId: string; userId: string }) {
+    const [choices, setChoices] = useState<Choice[] | null>(null);
+    const [busyId, setBusyId] = useState('');
+    const [revision, setRevision] = useState(0);
+    const [error, setError] = useState('');
+    const [message, setMessage] = useState('');
+    const lock = useRef(false);
 
     useEffect(() => {
-        const load = async () => {
-            if (user && isOpen) {
-                setLoading(true);
-                // getCirclesForUser in SupabaseStore takes only userId and returns Active circles by default
-                const active = await demoStore.getCirclesForUser(user.id);
-                setCircles(active);
+        let current = true;
+        Promise.all([
+            demoStore.getCircleMemberships(userId, undefined, true),
+            demoStore.getPostSpotlights(postId)
+        ]).then(([memberships, entries]) => {
+            if (!current) return;
+            const addedBy = new Map(entries.map(entry => [entry.circle_id, entry.added_by_user_id]));
+            setChoices(memberships.filter(({ status }) => status === 'ACTIVE').map(membership => ({
+                ...membership, addedBy: addedBy.get(membership.circle.id)
+            })));
+        }).catch(() => {
+            if (current) setError('Could not load your circles.');
+        });
+        return () => { current = false; };
+    }, [userId, postId, revision]);
 
-                // Get circles where this post is already spotlighted
-                const spotlighted = await demoStore.getCirclesWithPostInSpotlight(postId);
-                setSpotlightedIn(spotlighted);
-                setLoading(false);
-            }
-        };
-        load();
-    }, [user, isOpen, postId]);
-
-    const handleToggle = async (circleId: string) => {
-        if (!user) return;
-
-        const isCurrentlySpotlighted = spotlightedIn.includes(circleId);
-
-        if (isCurrentlySpotlighted) {
-            // Remove from spotlight
-            const success = await demoStore.removeFromSpotlight(postId, circleId);
-            if (success || true) { // Optimistic or stub fallback
-                setSpotlightedIn(prev => prev.filter(id => id !== circleId));
-            }
-        } else {
-            // Add to spotlight
-            const success = await demoStore.addToSpotlight(postId, circleId, user.id);
-            if (success || true) { // Optimistic or stub fallback
-                setSpotlightedIn(prev => [...prev, circleId]);
-            }
+    const toggle = async ({ circle, addedBy }: Choice) => {
+        if (lock.current) return;
+        lock.current = true;
+        setBusyId(circle.id);
+        setError('');
+        setMessage('');
+        try {
+            const success = addedBy
+                ? await demoStore.removeFromSpotlight(postId, circle.id)
+                : await demoStore.addToSpotlight(postId, circle.id, userId);
+            if (!success) throw Error();
+            setChoices(current => current && current.map(choice => choice.circle.id === circle.id
+                ? { ...choice, addedBy: addedBy ? undefined : userId } : choice));
+            setMessage(addedBy ? `Removed from ${circle.name}.` : `Added to ${circle.name}.`);
+        } catch {
+            setError(`Could not update ${circle.name}. Refresh to check its Spotlight.`);
+        } finally {
+            lock.current = false;
+            setBusyId('');
         }
     };
 
-    if (!isOpen) return null;
-
     return (
-        <div className={styles.overlay} onClick={onClose}>
-            <div className={styles.modal} onClick={e => e.stopPropagation()}>
-                <header className={styles.header}>
-                    <div className={styles.title}>Add to Circle Spotlight</div>
-                    <button onClick={onClose} className={styles.closeButton}>×</button>
-                </header>
-
-                <div className={styles.list}>
-                    {loading ? (
-                        <div style={{ padding: 20, textAlign: 'center' }}>Loading...</div>
-                    ) : circles.length > 0 ? (
-                        circles.map(circle => {
-                            const isSpotlighted = spotlightedIn.includes(circle.id);
-                            return (
-                                <button
-                                    key={circle.id}
-                                    className={`${styles.row} ${isSpotlighted ? styles.rowActive : ''}`}
-                                    onClick={() => handleToggle(circle.id)}
-                                >
-                                    <CircleIcon staticIcon size={32} />
-                                    <span className={styles.circleName}>{circle.name}</span>
-                                    {isSpotlighted && (
-                                        <span className={styles.checkmark}>✓</span>
-                                    )}
-                                </button>
-                            );
-                        })
-                    ) : (
-                        <div className={styles.empty}>
-                            You don't have any circles yet.
-                        </div>
-                    )}
-                </div>
-            </div>
+        <div className={circles.stack}>
+            {!error && !choices && <p role="status">Loading circles…</p>}
+            {choices?.length === 0 && (
+                <>
+                    <p>Create a circle or accept an invitation to share this look.</p>
+                    <Link href="/circles" className={circles.secondary}>My circles</Link>
+                </>
+            )}
+            {choices?.map(choice => {
+                const { circle, role, addedBy } = choice;
+                const owner = role === 'OWNER' && circle.owner_user_id === userId;
+                const readOnly = !!addedBy && addedBy !== userId && !owner;
+                return (
+                    <button
+                        type="button"
+                        key={circle.id}
+                        className={styles.row}
+                        aria-pressed={!!addedBy}
+                        disabled={!!busyId || readOnly}
+                        onClick={() => toggle(choice)}
+                    >
+                        <CircleIcon staticIcon size={32} />
+                        <span className={styles.name}>{circle.name}</span>
+                        <span className={styles.action}>
+                            {busyId === circle.id ? 'Saving…' : readOnly ? 'Already in Spotlight' : addedBy ? 'Remove' : 'Add'}
+                        </span>
+                    </button>
+                );
+            })}
+            {error && (
+                <>
+                    <p role="alert" className={circles.error}>{error}</p>
+                    <button className={circles.secondary} onClick={() => {
+                        setChoices(null);
+                        setError('');
+                        setRevision(n => n + 1);
+                    }}>Refresh</button>
+                </>
+            )}
+            <p className={styles.status} role="status">{message}</p>
         </div>
     );
 }

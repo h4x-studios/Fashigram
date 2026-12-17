@@ -1,10 +1,9 @@
 "use client";
 
+import Image from "next/image";
 import { Badge } from "@/components/avatar/Badge";
 import { ProfileAvatar } from '@/components/avatar/ProfileAvatar';
 import { useState, useEffect, useMemo } from "react";
-import { useRouter } from "next/navigation";
-import Link from "next/link";
 import styles from "./profile.module.css";
 import { User, PostData, demoStore } from "../demo-store";
 import ProfilePostTile from "./ProfilePostTile";
@@ -21,65 +20,58 @@ interface ProfileViewProps {
 }
 
 export default function ProfileView({ user, posts, isOwner = false }: ProfileViewProps) {
-    const router = useRouter();
     const [styleFilter, setStyleFilter] = useState<string | null>(null);
 
-    // Cache suggested styles for filtering. Map<PostId, SuggestedStyles[]>
-    const [suggestionsMap, setSuggestionsMap] = useState<Record<string, string[]>>({});
-    const [loadingSuggestions, setLoadingSuggestions] = useState(true);
+    const [includeSuggested, setIncludeSuggested] = useState(true);
+    const [attempt, setAttempt] = useState(0);
+    const [suggestions, setSuggestions] = useState<{
+        posts: PostData[];
+        byPost: Record<string, string[]> | null;
+    } | null>(null);
 
-    // Load suggested styles for all posts
     useEffect(() => {
+        let active = true;
         const loadSuggestions = async () => {
-            setLoadingSuggestions(true);
-            const map: Record<string, string[]> = {};
-            // Parallel fetch
+            const byPost: Record<string, string[]> = {};
             await Promise.all(posts.map(async (post) => {
-                const suggested = await demoStore.getSuggestedStylesForPost(post.id, post.style);
-                map[post.id] = suggested;
+                byPost[post.id] = await demoStore.getSuggestedStylesForPost(post.id, post.style);
             }));
-            setSuggestionsMap(map);
-            setLoadingSuggestions(false);
+            if (active) setSuggestions({ posts, byPost });
         };
-
-        if (posts.length > 0) {
-            loadSuggestions();
-        } else {
-            setLoadingSuggestions(false);
+        if (posts.length && styleFilter && includeSuggested && suggestions?.posts !== posts) {
+            loadSuggestions().catch(() => { if (active) setSuggestions({ posts, byPost: null }); });
         }
-    }, [posts]);
+        return () => { active = false; };
+    }, [posts, styleFilter, includeSuggested, suggestions, attempt]);
 
-    // Filter Logic
     const filteredPosts = useMemo(() => {
         if (!styleFilter) return posts;
-        if (loadingSuggestions && posts.length > 0) return []; // Wait for loading? Or show declared only?
-        // Show declared only implies "No results" until loaded. 
-        // Better: Show declared matches immediately, add suggested matches when loaded?
-        // Simpler: Just filter.
+        if (includeSuggested && posts.length && suggestions?.posts !== posts) return null;
+        return posts.filter(post =>
+            post.style === styleFilter || (includeSuggested && suggestions?.byPost?.[post.id]?.includes(styleFilter))
+        );
+    }, [posts, styleFilter, includeSuggested, suggestions]);
 
-        return posts.filter(post => {
-            // 1. Check declared style
-            if (post.style === styleFilter) return true;
-
-            // 2. Check suggested styles
-            const suggested = suggestionsMap[post.id] || [];
-            if (suggested.includes(styleFilter)) return true;
-
-            return false;
-        });
-    }, [posts, styleFilter, suggestionsMap, loadingSuggestions]);
+    // The store returns newest first. Keep this order, even for suggested matches.
+    const months = new Map<string, PostData[]>();
+    const formatter = new Intl.DateTimeFormat('en', { month: 'long', year: 'numeric' });
+    for (const post of filteredPosts ?? []) {
+        const label = formatter.format(new Date(post.createdAt));
+        if (!months.has(label)) months.set(label, []);
+        months.get(label)!.push(post);
+    }
 
     return (
-        <div className={styles.container}>
+        <main className={styles.container}>
 
             {/* User Details */}
             <section className={styles.userHeader}>
                 <div className={styles.identity}>
                     <Badge key={user.username} member={isOwner ? user.id : undefined} username={user.username} className={styles.avatar}>
-                        {user.avatarUrl ? <img src={user.avatarUrl} alt={user.username} className={styles.avatar} /> :
+                        {user.avatarUrl ? <Image unoptimized width={72} height={72} src={user.avatarUrl} alt={user.username} className={styles.avatar} /> :
                             <span className={styles.initial}>{user.username.slice(0,1).toUpperCase()}</span>}
                     </Badge>
-                    <div className={styles.username}>{user.username}</div>
+                    <h1 className={styles.username}>@{user.username}</h1>
                 </div>
                 {user.bio && <div className={styles.bio}>{user.bio}</div>}
             </section>
@@ -88,36 +80,47 @@ export default function ProfileView({ user, posts, isOwner = false }: ProfileVie
 
             {/* Filters */}
             <section className={styles.filterSection}>
+                <h2>Archive</h2>
                 <FilterDropdown
                     options={STYLES}
                     selectedValue={styleFilter}
                     onSelect={setStyleFilter}
                     placeholder="Filter Archive..."
                     icon={<StarIcon className={styleFilter ? styles.starIconActive : ''} filled={!!styleFilter} />}
-                    allLabel="All Posts"
+                    allLabel="All styles"
                 />
+                <label className={styles.toggle}>
+                    <input type="checkbox" checked={includeSuggested} onChange={e => setIncludeSuggested(e.target.checked)} />
+                    Include suggested styles
+                </label>
             </section>
 
             {/* Archive Grid */}
-            {filteredPosts.length > 0 ? (
-                <div className={styles.archiveGrid}>
-                    {filteredPosts.map(post => (
-                        <ProfilePostTile
-                            key={post.id}
-                            post={post}
-                            onClick={() => router.push(`/post/${post.id}`)}
-                        />
-                    ))}
+            {styleFilter && includeSuggested && suggestions?.posts === posts && !suggestions.byPost ? (
+                <div className={styles.emptyState} role="alert">
+                    <p>Couldn’t check suggested styles.</p>
+                    <button className={styles.resetButton} onClick={() => { setSuggestions(null); setAttempt(n => n + 1); }}>Try again</button>
                 </div>
+            ) : !filteredPosts ? (
+                <p role="status" className={styles.centerMessage}>Filtering archive…</p>
+            ) : filteredPosts.length > 0 ? (
+                Array.from(months, ([month, looks]) => (
+                    <section className={styles.month} key={month}>
+                        <h3>{month}</h3>
+                        <div className={styles.archiveGrid}>
+                            {looks.map(post => <ProfilePostTile key={post.id} post={post} />)}
+                        </div>
+                    </section>
+                ))
             ) : (
                 <div className={styles.emptyState}>
-                    <div className={styles.emptyStateIcon}>📂</div>
+
                     <p>No posts found in this archive.</p>
                     {styleFilter && (
                         <button
                             className={styles.resetButton}
                             onClick={() => setStyleFilter(null)}
-                            style={{ marginTop: '12px', background: 'none', border: '1px solid currentColor', padding: '8px 16px', borderRadius: '4px', cursor: 'pointer' }}
+                            type="button"
                         >
                             Clear Filter
                         </button>
@@ -125,6 +128,6 @@ export default function ProfileView({ user, posts, isOwner = false }: ProfileVie
                 </div>
             )}
 
-        </div>
+        </main>
     );
 }

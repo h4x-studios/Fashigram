@@ -2,13 +2,17 @@ import 'server-only';
 import { cookies } from 'next/headers';
 import { createClient } from '@supabase/supabase-js';
 
-export const origin = 'https://fashigram.vercel.app';
-export const coordex = 'https://co-or.de/x';
+// Local integration uses a disposable HTTP adapter with synthetic sessions only.
+export const snapLab = !process.env.VERCEL && process.env.FASHIGRAM_SNAP_LAB === '1';
+export const snapEnabled = process.env.NEXT_PUBLIC_SNAP_ENABLED === '1';
+export const origin = snapLab ? 'http://127.0.0.1:3271' : 'https://fashigram.vercel.app';
+export const coordex = snapLab ? 'http://localhost:3272/x' : 'https://co-or.de/x';
 export const sessionKey = '__Host-fg';
 export const cookieOptions = { secure: true, httpOnly: true, sameSite: 'lax' as const, path: '/' };
 export const privateHeaders = { 'Cache-Control': 'private, no-store', 'Referrer-Policy': 'no-referrer' };
-export const project = 'https://wrxxqwmljysyxgrnlclo.supabase.co';
+export const project = snapLab ? 'http://127.0.0.1:3273' : 'https://wrxxqwmljysyxgrnlclo.supabase.co';
 export function apiKey() {
+    if (snapLab) return 'sb_publishable_local_only';
     const key = process.env.FASHIGRAM_PUBLISHABLE_KEY;
     if (!key?.startsWith('sb_publishable_')) throw Error('Shared login configuration missing');
     return key;

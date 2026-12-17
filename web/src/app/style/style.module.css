@@ -1,207 +1,94 @@
 .container {
-    padding-bottom: 80px;
-    /* Space for bottom nav */
-    background-color: #ffffff;
-    min-height: 100vh;
-}
-
-.header {
-    background-color: #ffffff;
-    padding: 1rem;
-    position: sticky;
-    top: 0;
-    z-index: 10;
-    border-bottom: 1px solid #eee;
-}
-
-.navBar {
-    display: flex;
-    align-items: center;
-    margin-bottom: 0.5rem;
-}
-
-.backButton {
-    background: none;
-    border: none;
-    cursor: pointer;
-    color: #333;
-    width: 40px;
-    height: 40px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 0;
-    margin-left: -8px;
-    /* Offset for padding alignment */
+    max-width: 1100px;
+    margin: auto;
+    min-height: var(--page-height);
+    background: var(--card-bg);
 }
 
 .titleArea {
     text-align: center;
-    width: 100%;
-    margin-right: 2rem;
-    /* Balance back button */
+    padding: 20px;
+    border-bottom: 1px solid var(--border-light);
 }
 
 .title {
-    font-size: 1.2rem;
-    font-weight: 700;
-    margin: 0;
-    color: #000;
+    font-size: 2.1rem;
+    color: var(--text-primary);
+    overflow-wrap: anywhere;
 }
 
 .subtitle {
-    font-size: 0.8rem;
-    color: #666;
-    margin: 0;
-}
-
-.blurbSection {
-    padding: 1.5rem;
-    background-color: #f9f9f9;
-    border-bottom: 1px solid #eee;
+    font-size: 0.875rem;
+    color: var(--text-secondary);
 }
 
 .blurbText {
+    padding: 1.5rem;
     font-size: 0.95rem;
     line-height: 1.5;
-    color: #444;
-    margin: 0;
+    color: var(--text-secondary);
     font-style: italic;
     text-align: center;
     max-width: 600px;
-    margin-left: auto;
-    margin-right: auto;
+    margin-inline: auto;
 }
 
 .tabs {
     display: flex;
-    border-bottom: 1px solid #eee;
-    background: #fff;
+    border-block: 1px solid var(--border-light);
 }
 
 .tab {
     flex: 1;
-    text-align: center;
-    padding: 1rem;
-    font-family: var(--font-outfit), sans-serif;
-    font-size: 16px;
+    min-height: 44px;
+    padding: 1rem 0.5rem;
+    font-size: 1rem;
     font-weight: 600;
-    color: #888;
+    color: var(--text-secondary);
     background: none;
-    border: none;
-    cursor: pointer;
+    border: 0;
     border-bottom: 2px solid transparent;
-    transition: color 0.2s, border-color 0.2s;
-    letter-spacing: -0.01em;
+    cursor: pointer;
 }
 
-.tabSuffix {
-    font-weight: 400;
-    font-size: 0.85em;
-    color: #888;
-    margin-left: 4px;
+.tab:focus-visible {
+    outline-offset: -4px;
 }
 
-.activeTab .tabSuffix {
-    color: #666;
-    /* Slightly darker when active, but still muted compared to main label */
-}
-
-.activeTab {
-    color: #000;
-    border-bottom: 2px solid #ff0050;
+.tab[aria-pressed="true"] {
+    color: var(--primary-pink);
+    border-bottom-color: var(--primary-pink);
 }
 
 .feed {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 1px;
-    background-color: #fff;
-    /* White background for the grid itself */
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px 10px;
+    padding: 16px 14px 26px;
 }
 
-.errorContainer {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    height: 50vh;
+@media(min-width:660px) {
+    .feed { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+.message {
     text-align: center;
     padding: 2rem;
+    color: var(--text-secondary);
+    overflow-wrap: anywhere;
 }
 
-.errorTitle {
-    font-size: 1.5rem;
-    font-weight: bold;
-    margin-bottom: 1rem;
-}
-
-.errorText {
-    color: #666;
-    margin-bottom: 2rem;
-}
-
-.homeButton {
-    background-color: #ff0050;
-    color: white;
+.action {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    margin-top: 1rem;
     padding: 0.8rem 2rem;
-    border-radius: 24px;
-    text-decoration: none;
+    background: var(--action-bg);
+    color: var(--action-ink);
+    border: none;
+    border-radius: var(--radius-lg);
     font-weight: 600;
-}
-
-/* Bottom Navigation */
-.navbar {
-    position: fixed;
-    bottom: 0;
-    left: 0;
-    right: 0;
-    background: var(--card-bg, #ffffff);
-    border-top: 1px solid var(--border-light, #eee);
-    display: flex;
-    justify-content: space-around;
-    align-items: center;
-    padding: 12px 0;
-    z-index: 100;
-}
-
-.navIcon {
-    width: 40px;
-    height: 40px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 24px;
+    font-size: 1rem;
     cursor: pointer;
-    opacity: 0.5;
-    color: var(--text-primary, #000);
-    transition: opacity 0.2s ease;
-}
-
-.navIcon:hover {
-    opacity: 1;
-}
-
-.createButton {
-    width: 56px;
-    height: 56px;
-    border-radius: 50%;
-    background: var(--primary-pink, #ff0050);
-    color: white;
-    font-size: 32px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    text-decoration: none;
-    box-shadow: 0 4px 12px rgba(255, 105, 180, 0.3);
-    margin-top: -28px;
-    /* Pull it up like the main page */
-}
-
-.createButton svg {
-    /* SVG size handled by createButton font-size or specifc styling if needed,
-       but page.module.css didn't target svg specifically, it set font-size: 32px on container.
-       The PlusIcon in Icons.tsx is 32x32. */
-    width: 32px;
-    height: 32px;
 }

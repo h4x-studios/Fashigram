@@ -1,35 +1,36 @@
 "use client";
 
-import { motion } from "framer-motion";
+import { useId } from "react";
+import { motion, useReducedMotion } from "framer-motion";
 
 interface CircleIconProps {
-    onClick?: () => void;
     animateOnHover?: boolean;
     size?: number;
     staticIcon?: boolean;
     className?: string; // Support className prop
 }
 
-export default function CircleIcon({ onClick, animateOnHover = false, size = 40, staticIcon = false, className }: CircleIconProps) {
+export default function CircleIcon({ animateOnHover = false, size = 40, staticIcon = false, className }: CircleIconProps) {
+    const filterId = useId();
+    const reduceMotion = useReducedMotion();
     // If size is 0 or 'auto', use 100% to inherit from parent
     const isResponsive = size === 0;
     const actualSize = isResponsive ? '100%' : size;
 
     return (
-        <motion.div
+        <motion.span
             className={className}
+            aria-hidden="true"
             style={{
                 width: actualSize,
                 height: actualSize,
-                cursor: onClick ? 'pointer' : 'default',
+                color: className ? undefined : 'var(--primary-pink)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
                 position: 'relative'
             }}
-            onClick={onClick}
-            whileHover={animateOnHover ? "hover" : undefined}
-            whileTap={onClick ? { scale: 0.95 } : undefined}
+            whileHover={animateOnHover && !reduceMotion && !staticIcon ? "hover" : undefined}
             initial="idle"
         >
             <svg
@@ -39,22 +40,22 @@ export default function CircleIcon({ onClick, animateOnHover = false, size = 40,
                 style={{ overflow: 'visible', transform: 'rotate(-90deg)' }} // Start at Top
             >
                 <defs>
-                    <filter id="sumiFilter" x="-50%" y="-50%" width="200%" height="200%">
+                    <filter id={filterId} x="-50%" y="-50%" width="200%" height="200%">
                         <feTurbulence type="fractalNoise" baseFrequency="0.08" numOctaves="3" result="noise" />
                         <feDisplacementMap in="SourceGraphic" in2="noise" scale="6" />
                     </filter>
                 </defs>
 
-                {/* Base Dark Sumi Circle (Updated Color to Match Primary Pink) */}
+                {/* Brush ring */}
                 <motion.circle
                     cx="50"
                     cy="50"
                     r="35"
-                    stroke="#E91E63" // Primary Pink (Darker, Matching Styling)
+                    stroke="currentColor"
                     strokeWidth="8" // Thick enough to be visible but "sketchy"
                     fill="none"
-                    filter="url(#sumiFilter)"
-                    style={{ opacity: 0.8, strokeLinecap: 'round' }}
+                    filter={"url(#" + filterId + ")"}
+                    style={{ opacity: 1, strokeLinecap: 'round' }}
                 />
 
                 {/* Animation: Core Highlight */}
@@ -65,7 +66,7 @@ export default function CircleIcon({ onClick, animateOnHover = false, size = 40,
                     stroke="#F8BBD0" // Lighter pink/white core for contrast
                     strokeWidth="3"
                     fill="none"
-                    filter="url(#sumiFilter)"
+                    filter={"url(#" + filterId + ")"}
                     strokeLinecap="round"
                     initial={{ pathLength: 0, opacity: 0 }}
                     variants={{
@@ -75,6 +76,6 @@ export default function CircleIcon({ onClick, animateOnHover = false, size = 40,
                     transition={{ duration: 0.8, ease: "easeInOut" }}
                 />
             </svg>
-        </motion.div>
+        </motion.span>
     );
 }

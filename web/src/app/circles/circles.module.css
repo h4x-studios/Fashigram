@@ -1,173 +1,200 @@
 .container {
-    padding: 24px;
-    padding-bottom: 100px;
-    /* Space for bottom nav */
-    background: #F9FAFB;
-    /* Light grey bg */
-}
-
-.header {
-    margin-bottom: 24px;
-    padding-top: 8px;
+    width: min(100%, 48rem);
+    margin-inline: auto;
+    padding: clamp(18px, 4vw, 36px) clamp(14px, 4vw, 26px) 32px;
+    display: grid;
+    gap: 16px;
+    color: var(--text-primary);
+    overflow-wrap: anywhere;
 }
 
 .title {
-    font-size: 28px;
-    /* Large title */
+    font-size: clamp(1.6rem, 4vw, 2rem);
+    line-height: 1.15;
+    letter-spacing: -0.035em;
     font-weight: 800;
-    color: #111;
-    margin: 0;
 }
 
-.sectionHeader {
-    font-size: 13px;
-    font-weight: 700;
-    color: #888;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-    margin-bottom: 12px;
-    margin-top: 32px;
+.description {
+    color: var(--text-secondary);
+    font-size: 0.97rem;
+    line-height: 1.5;
+    margin-top: 5px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
 }
 
-.list {
+.sectionRow, .row, .inbox {
     display: flex;
-    flex-direction: column;
+    gap: 12px;
+    align-items: center;
+    min-width: 0;
+}
+
+.sectionRow {
+    justify-content: space-between;
+    flex-wrap: wrap;
+    padding-top: 6px;
+}
+
+.sectionTitle {
+    font-size: 1.18rem;
+    letter-spacing: -0.025em;
+}
+
+.inbox, .card, .notice {
+    background: var(--card-bg);
+    border: 1px solid var(--border-light);
+    border-radius: 18px;
+    padding: 18px;
+    min-width: 0;
+}
+
+.inbox {
+    padding-block: 12px;
+    font-weight: 600;
+}
+
+.inbox:hover, .secondary:hover {
+    border-color: var(--primary-pink);
+}
+
+.count {
+    margin-left: auto;
+    border-radius: 999px;
+    padding: 4px 11px;
+    color: var(--primary-pink);
+    background: var(--background-secondary);
+    font-variant-numeric: tabular-nums;
+}
+
+.label {
+    color: var(--text-tertiary);
+    font-size: 0.82rem;
+    font-weight: 600;
+}
+
+.identity {
+    flex: 1;
+    min-width: 0;
+}
+
+.identity h3 {
+    font-size: 1.13rem;
+    line-height: 1.3;
+}
+
+a.row:hover h3 {
+    color: var(--primary-pink);
+}
+
+.card, .stack, .field, .notice {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 12px;
 }
 
-.card {
-    background: #fff;
-    border-radius: 16px;
-    padding: 16px 20px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.03);
-    cursor: pointer;
-    transition: transform 0.1s, box-shadow 0.1s;
-    text-decoration: none;
-    color: inherit;
-    border: 1px solid transparent;
+.card .description {
+    margin: 0;
 }
 
-.card:hover {
-    transform: translateY(-1px);
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
-}
-
-.cardLeft {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-}
-
-.cardContent {
-    display: flex;
-    flex-direction: column;
-}
-
-.cardTitle {
-    font-size: 16px;
-    font-weight: 700;
-    color: #111;
-}
-
-.cardSubtitle {
-    font-size: 13px;
-    color: #888;
-    margin-top: 2px;
-}
-
-.createButtonContainer {
-    position: fixed;
-    bottom: 88px;
-    /* Above the bottom nav (which is typically 72px + 16px padding) */
-    left: 24px;
-    right: 24px;
-    display: flex;
-    justify-content: center;
-    z-index: 101;
-    /* Above bottom nav (which is z-index: 100) */
-}
-
-.createButton {
-    background: #E91E63;
-    /* Pink */
-    color: white;
-    width: 100%;
-    max-width: 400px;
-    padding: 16px;
-    border-radius: 100px;
-    font-size: 16px;
-    font-weight: 700;
-    border: none;
-    box-shadow: 0 4px 16px rgba(233, 30, 99, 0.4);
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    text-decoration: none;
-}
-
-.createButton:hover {
-    transform: scale(1.02);
-}
-
-.emptyState {
-    text-align: center;
-    padding: 40px;
-    color: #999;
-}
-
-.dreamInviteCard {
-    background: linear-gradient(135deg, #fff 0%, #fef5f8 100%);
-    border-radius: 16px;
-    padding: 20px 24px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: 24px;
-    box-shadow: 0 4px 16px rgba(233, 30, 99, 0.08);
-    border: 1px solid rgba(233, 30, 99, 0.1);
-}
-
-.dreamInviteCard .cardTitle {
-    font-size: 17px;
-    font-weight: 800;
-    background: linear-gradient(135deg, #E91E63 0%, #C2185B 100%);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-    background-clip: text;
-    letter-spacing: -0.3px;
-}
-
-.dreamInviteCard .cardSubtitle {
-    font-size: 12px;
-    color: #888;
-    font-weight: 500;
-    margin-top: 4px;
-    font-style: italic;
-    letter-spacing: 0.2px;
-}
-
-/* Invites Section matching My Circles layout */
-
-.filters {
-    display: flex;
-    gap: 8px;
-    padding: 12px;
-    background: var(--card-bg);
-    align-items: center;
-    margin-bottom: 0;
-}
-
-.starIcon,
-.globeIcon {
+.notice {
+    justify-items: center;
+    padding-block: 28px;
     color: var(--text-secondary);
+    text-align: center;
+    line-height: 1.5;
 }
 
-.starIconActive,
-.globeIconActive {
+.primary, .secondary, .textButton, .invite summary {
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    gap: 6px;
+    min-height: 44px;
+    width: fit-content;
+    max-width: 100%;
+    padding: 10px 17px;
+    border-radius: 999px;
+    border: 1px solid transparent;
+    background: var(--action-bg);
+    color: var(--action-ink);
+    font-size: 0.95rem;
+    font-weight: 650;
+    line-height: 1.2;
+    cursor: pointer;
+}
+
+.primary svg, .inbox svg {
+    width: 19px;
+    height: 19px;
+}
+
+.secondary {
+    background: var(--card-bg);
+    border-color: var(--control-border);
+    color: var(--text-primary);
+}
+
+.textButton, .invite summary {
+    padding-inline: 0;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
     color: var(--primary-pink);
+}
+
+.invite summary {
+    display: list-item;
+}
+
+.textButton:hover, .invite summary:hover {
+    text-decoration: underline;
+}
+
+.invite .stack {
+    margin-top: 8px;
+}
+
+.primary:disabled, .secondary:disabled, .textButton:disabled {
+    opacity: 0.6;
+    cursor: default;
+}
+
+.field {
+    font-weight: 600;
+    gap: 7px;
+}
+
+.field input, .field textarea {
+    width: 100%;
+    min-height: 44px;
+    border: 1px solid var(--control-border);
+    background: var(--card-bg);
+    color: var(--text-primary);
+    border-radius: 12px;
+    padding: 12px;
+    font: inherit;
+    font-weight: 400;
+    font-size: 1rem;
+    resize: vertical;
+}
+
+.field :is(input, textarea)::placeholder {
+    color: var(--text-tertiary);
+}
+
+.error {
+    color: var(--primary-pink);
+    line-height: 1.4;
+}
+
+.grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+}
+
+@media (min-width: 640px) {
+    .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }

@@ -1,10 +1,12 @@
 "use client";
 
-import { useState } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
-import { useAuth } from '../contexts/AuthContext';
 import { demoStore } from '../demo-store';
-import styles from './CreateCircleModal.module.css';
+import { CircleSetupError } from '../supabase-store';
+import CircleAccess from '../circles/CircleAccess';
+import CircleDialog from './CircleDialog';
+import styles from '../circles/circles.module.css';
 
 interface CreateCircleModalProps {
     isOpen: boolean;
@@ -14,75 +16,76 @@ interface CreateCircleModalProps {
 
 export default function CreateCircleModal({ isOpen, onClose, onCreated }: CreateCircleModalProps) {
     const router = useRouter();
-    const { user } = useAuth();
-    const [name, setName] = useState('');
-    const [description, setDescription] = useState('');
-    const [saving, setSaving] = useState(false);
-
     if (!isOpen) return null;
 
-    const handleSubmit = async (e: React.FormEvent) => {
-        e.preventDefault();
-        if (!user || !name.trim()) return;
+    return (
+        <CircleDialog title="Create a circle" onClose={onClose}>
+            <CircleAccess>{userId => (
+                <CreateCircleForm userId={userId} onCreated={id => {
+                    if (onCreated) onCreated(id);
+                    else router.push(`/circles/${id}`);
+                    onClose();
+                }} />
+            )}</CircleAccess>
+        </CircleDialog>
+    );
+}
 
-        setSaving(true);
+interface CreateCircleFormProps {
+    userId: string;
+    onCreated: (id: string) => void;
+}
+
+export function CreateCircleForm({ userId, onCreated }: CreateCircleFormProps) {
+    const [name, setName] = useState('');
+    const [description, setDescription] = useState('');
+    const [createdId, setCreatedId] = useState<string>();
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState('');
+    const lock = useRef(false);
+
+    const submit = async (event: FormEvent) => {
+        event.preventDefault();
+        if (!name.trim() || lock.current) return;
+        lock.current = true;
+        setBusy(true);
+        setError('');
         try {
-            const circle = await demoStore.createCircle(name.trim(), description.trim(), user.id);
-            if (onCreated) {
-                onCreated(circle.id);
+            if (createdId) {
+                await demoStore.addCircleOwner(createdId, userId);
+                onCreated(createdId);
             } else {
-                router.push(`/circles/${circle.id}`);
+                const circle = await demoStore.createCircle(name.trim(), description.trim(), userId);
+                onCreated(circle.id);
             }
-            onClose();
-        } catch (err) {
-            console.error(err);
-            alert('Failed to create circle. Please try again.');
-        } finally {
-            setSaving(false);
+        } catch (failure) {
+            if (failure instanceof CircleSetupError) {
+                setCreatedId(failure.circleId);
+                setError(failure.message);
+            } else {
+                setError(createdId ? 'Could not join this circle. Try again.' : 'Could not create your circle. Try again.');
+            }
+            lock.current = false;
+            setBusy(false);
         }
     };
 
     return (
-        <div className={styles.overlay} onClick={onClose}>
-            <div className={styles.modal} onClick={e => e.stopPropagation()}>
-                <header className={styles.header}>
-                    <h2 className={styles.title}>Create New Circle</h2>
-                    <button onClick={onClose} className={styles.closeButton}>×</button>
-                </header>
-
-                <form onSubmit={handleSubmit} className={styles.form}>
-                    <div className={styles.field}>
-                        <label className={styles.label}>Circle Name</label>
-                        <input
-                            type="text"
-                            value={name}
-                            onChange={e => setName(e.target.value)}
-                            placeholder="e.g. Tokyo Street Style"
-                            required
-                            className={styles.input}
-                            autoFocus
-                        />
-                    </div>
-
-                    <div className={styles.field}>
-                        <label className={styles.label}>Description (Optional)</label>
-                        <textarea
-                            value={description}
-                            onChange={e => setDescription(e.target.value)}
-                            placeholder="What is this circle about?"
-                            className={styles.textarea}
-                        />
-                    </div>
-
-                    <button
-                        type="submit"
-                        disabled={saving || !name.trim()}
-                        className={styles.submitButton}
-                    >
-                        {saving ? 'Creating...' : 'Create Circle'}
-                    </button>
-                </form>
-            </div>
-        </div>
+        <form className={styles.stack} onSubmit={submit}>
+            <label className={styles.field}>
+                Circle name
+                <input required value={name} onChange={e => setName(e.target.value)}
+                    placeholder="Tokyo street style" disabled={busy || !!createdId} />
+            </label>
+            <label className={styles.field}>
+                Description (optional)
+                <textarea rows={3} value={description} onChange={e => setDescription(e.target.value)}
+                    placeholder="What looks will you collect?" disabled={busy || !!createdId} />
+            </label>
+            {error && <p role="alert" className={styles.error}>{error}</p>}
+            <button className={styles.primary} disabled={!name.trim() || busy}>
+                {createdId ? busy ? 'Joining…' : 'Retry joining' : busy ? 'Creating…' : 'Create circle'}
+            </button>
+        </form>
     );
 }

@@ -1,17 +1,10 @@
-.overlay {
-    position: fixed;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
+.modal::backdrop {
     background: rgba(0, 0, 0, 0.6);
-    z-index: 1100;
-    display: flex;
-    align-items: center;
-    justify-content: center;
 }
 
-.modal {
+.modal[open] {
+    margin: auto;
+    color: var(--text-primary);
     background: var(--card-bg);
     width: 90%;
     max-width: 400px;
@@ -37,6 +30,8 @@
 }
 
 .closeButton {
+    min-height: 44px;
+    width: 44px;
     background: none;
     border: none;
     font-size: 24px;
@@ -51,10 +46,10 @@
 .searchInput {
     width: 100%;
     padding: 10px;
-    border: 1px solid var(--border-light);
+    border: 1px solid var(--control-border);
     border-radius: 8px;
     font-size: 16px;
-    outline: none;
+
     background: var(--background);
     color: var(--text-primary);
 }
@@ -69,6 +64,12 @@
 }
 
 .option {
+    background: transparent;
+    color: var(--text-primary);
+    font-size: 16px;
+    border: none;
+    width: 100%;
+    min-height: 44px;
     padding: 12px;
     border-bottom: 1px solid var(--border-light);
     cursor: pointer;
@@ -85,7 +86,6 @@
     border-bottom: none;
 }
 
-.matchHighlight {
-    font-weight: 600;
-    color: var(--text-primary);
-}
+.option:focus-visible { outline-offset: -3px; }
+.option span { color: var(--primary-pink); }
+.empty { padding: 16px; text-align: center; color: var(--text-secondary); }

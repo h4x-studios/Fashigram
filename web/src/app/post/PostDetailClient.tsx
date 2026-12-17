@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import styles from "./post.module.css";
 import Link from "next/link";
@@ -8,13 +8,11 @@ import { demoStore, PostData, StyleVote } from "../demo-store";
 import StyleChip from "./StyleChip";
 import StyleSuggestionModal from "./StyleSuggestionModal";
 import { useAuth } from "../contexts/AuthContext";
-import {
-    HomeIcon,
-    PlusIcon,
-    UserIcon,
-    ArrowLeftIcon,
-    TrashIcon
-} from "../components/Icons";
+import Image from "next/image";
+import Snap from '../credits/Snap';
+import { enabled } from '../credits/model';
+import Gallery from "./Gallery";
+import { TrashIcon, PinIcon, ChevronRightIcon } from "../components/Icons";
 import ChooseCircleModal from "../components/ChooseCircleModal";
 import CircleIcon from "../components/CircleIcon";
 
@@ -24,148 +22,71 @@ export default function PostDetailView({ id }: { id: string }) {
     const router = useRouter();
     const { user } = useAuth();
     const [post, setPost] = useState<PostData | null>(null);
-    const [votes, setVotes] = useState<StyleVote[]>([]);
-    const [suggestedStyles, setSuggestedStyles] = useState<string[]>([]);
-    const [userVotes, setUserVotes] = useState<Set<string>>(new Set());
+    const [votes, setVotes] = useState<StyleVote[] | null>(null);
+    const [voteFailure, setVoteFailure] = useState(false);
+    const [saving, setSaving] = useState(false);
+    const pending = useRef(false);
+    const [retry, setRetry] = useState(0);
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [error, setError] = useState<string | null>(null);
-
-    // UI State
-    const [fullscreenImage, setFullscreenImage] = useState<string | null>(null);
     const [isSpotlightModalOpen, setIsSpotlightModalOpen] = useState(false);
+    const [postUnavailable, setPostUnavailable] = useState(false);
 
-    // Initial Data Load
     useEffect(() => {
-        const fetchPost = async () => {
-            const storedPost = await demoStore.getPost(id);
-            if (storedPost) {
-                setPost(storedPost);
-            }
-        };
-        fetchPost();
+        let active = true;
+        demoStore.getPost(id).then(storedPost => {
+            if (!active) return;
+            setPost(storedPost);
+            setPostUnavailable(!storedPost);
+        }).catch(() => { if (active) setPostUnavailable(true); });
+        return () => { active = false; };
     }, [id]);
 
-    // Vote Data Sync
     useEffect(() => {
-        const refreshVotes = async () => {
-            if (!post) return;
+        let active = true;
+        demoStore.getVotesForPost(id).then(rows => {
+            if (active) setVotes(rows);
+        }).catch(() => { if (active) setVoteFailure(true); });
+        return () => { active = false; };
+    }, [id, retry]);
 
-            const currentVotes = await demoStore.getVotesForPost(id);
+    const userVotes = new Set(votes?.filter(v => v.userId === user?.id).map(v => v.style));
+    const counts = new Map<string, number>();
+    for (const v of votes ?? []) {
+        if (v.voteType === 'SUGGESTED' && v.style !== post?.style) {
+            counts.set(v.style, (counts.get(v.style) ?? 0) + 1);
+        }
+    }
+    const suggestedStyles = [...counts.keys()].sort((a, b) => counts.get(b)! - counts.get(a)!);
 
-            // Client-side aggregate for suggestions
-            const suggestionsMap: Record<string, number> = {};
-            currentVotes.forEach(v => {
-                if (v.voteType === 'SUGGESTED' && v.style !== post.style) {
-                    suggestionsMap[v.style] = (suggestionsMap[v.style] || 0) + 1;
-                }
-            });
-
-            // Sort suggestions by count
-            const sortedSuggestions = Object.keys(suggestionsMap)
-                .sort((a, b) => suggestionsMap[b] - suggestionsMap[a]);
-
-            // Determine user's votes
-            const myVotes = new Set<string>();
-            if (user) {
-                currentVotes.filter(v => v.userId === user.id).forEach(v => myVotes.add(v.style));
-            }
-
-            setVotes(currentVotes);
-            setSuggestedStyles(sortedSuggestions);
-            setUserVotes(myVotes);
-        };
-
-        refreshVotes();
-    }, [post, id, user]);
-
-    // Handlers
-    const handleVote = async (style: string, voteType: 'DECLARED' | 'SUGGESTED') => {
+    async function handleVote(style: string, voteType: StyleVote['voteType']) {
         if (!user) {
-            setError("You must be logged in to vote.");
+            setError("Sign in to vote on a style.");
             return;
         }
-
-        // Toggle Vote Logic
-        // We use client state 'userVotes' to check existence, or check DB?
-        // Checking DB is safer (race conditions), but client state is faster.
-        // demoStore.hasUserVotedForStyle is gone (sync).
-        // relying on userVotes set.
-
-        if (userVotes.has(style)) {
-            // Unvote
-            await demoStore.removeVote(id, style, user.id);
-            // Refresh logic will re-fetch
-            const currentVotes = await demoStore.getVotesForPost(id);
-            // ... update state (duplicate logic from effect? Or trigger effect?)
-            // Triggering effect by dependent variable is tricky if nothing changed in dependencies.
-            // Better to update state manually or extract refresh function.
-            // I'll inline a quick refresh or extract it outside effect?
-            // Extracting `refreshVotes` outside isn't easy with `useEffect`.
-            // I'll just force re-fetch or assume `setVotes` updates.
-            const suggestionsMap: Record<string, number> = {};
-            currentVotes.forEach(v => {
-                if (v.voteType === 'SUGGESTED' && v.style !== post?.style) {
-                    suggestionsMap[v.style] = (suggestionsMap[v.style] || 0) + 1;
-                }
-            });
-            const sortedSuggestions = Object.keys(suggestionsMap).sort((a, b) => suggestionsMap[b] - suggestionsMap[a]);
-            const myVotes = new Set<string>();
-            currentVotes.filter(v => v.userId === user.id).forEach(v => myVotes.add(v.style));
-            setVotes(currentVotes);
-            setSuggestedStyles(sortedSuggestions);
-            setUserVotes(myVotes);
-            return;
+        if (!votes || pending.current || voteFailure) return;
+        if (voteType === 'SUGGESTED' && !counts.has(style) && counts.size >= MAX_SUGGESTIONS) return;
+        pending.current = true;
+        setSaving(true);
+        setError(null);
+        try {
+            const success = userVotes.has(style)
+                ? await demoStore.removeVote(id, style, user.id)
+                : await demoStore.addVote({ postId: id, style, userId: user.id, voteType, createdAt: new Date().toISOString() });
+            if (!success) setError("Couldn’t confirm your vote. Check the count and try again.");
+            setVotes(await demoStore.getVotesForPost(id));
+        } catch {
+            setVoteFailure(true);
+        } finally {
+            pending.current = false;
+            setSaving(false);
         }
+    }
 
-        // Add Vote
-        const success = await demoStore.addVote({
-            postId: id,
-            style: style,
-            userId: user.id,
-            voteType,
-            createdAt: new Date().toISOString()
-        });
-
-        if (success) {
-            // Refresh (inline for now)
-            const currentVotes = await demoStore.getVotesForPost(id);
-            const suggestionsMap: Record<string, number> = {};
-            currentVotes.forEach(v => {
-                if (v.voteType === 'SUGGESTED' && v.style !== post?.style) {
-                    suggestionsMap[v.style] = (suggestionsMap[v.style] || 0) + 1;
-                }
-            });
-            const sortedSuggestions = Object.keys(suggestionsMap).sort((a, b) => suggestionsMap[b] - suggestionsMap[a]);
-            const myVotes = new Set<string>();
-            currentVotes.filter(v => v.userId === user.id).forEach(v => myVotes.add(v.style));
-            setVotes(currentVotes);
-            setSuggestedStyles(sortedSuggestions);
-            setUserVotes(myVotes);
-        } else {
-            setError('Failed to record vote');
-        }
-    };
-
-    const handleSuggest = (style: string) => {
-        // If already exists, treat as vote
-        if (style === post?.style || suggestedStyles.includes(style)) {
-            handleVote(style, 'SUGGESTED');
-            setIsModalOpen(false);
-            return;
-        }
-
-        // Check Limit
-        if (suggestedStyles.length >= MAX_SUGGESTIONS) {
-            setError('This post already has the maximum number of style suggestions.');
-            setTimeout(() => setError(null), 3000);
-            setIsModalOpen(false);
-            return;
-        }
-
-        // Add new
-        handleVote(style, 'SUGGESTED');
+    function handleSuggest(style: string) {
         setIsModalOpen(false);
-    };
+        void handleVote(style, 'SUGGESTED');
+    }
 
     const handleDelete = async () => {
         if (!user || user.id !== post?.userId) return;
@@ -180,15 +101,15 @@ export default function PostDetailView({ id }: { id: string }) {
         }
     };
 
-    if (!post) return <div>Loading...</div>; // Or return null
+    if (postUnavailable) return (
+        <div role="alert" className={styles.message}>
+            <p>This post is unavailable.</p>
+            <Link href="/">Return Home</Link>
+        </div>
+    );
+    if (!post || post.id !== id) return <p role="status" className={styles.message}>Loading look…</p>;
 
-    const galleryClass = post.images.length === 1 ? styles.gallery1 :
-        post.images.length === 2 ? styles.gallery2 :
-            styles.gallery3;
-
-    // We need declared count.
-    // Calculate from `votes` state.
-    const declaredCount = votes.filter(v => v.style === post.style).length || 1;
+    const declaredCount = votes?.filter(v => v.voteType === 'DECLARED' && v.style === post.style).length ?? 0;
 
     return (
         <>
@@ -201,18 +122,24 @@ export default function PostDetailView({ id }: { id: string }) {
             <div className={styles.container}>
                 {/* User Info */}
                 <section className={styles.userSection}>
-                    <img src={post.avatarUrl} alt={post.username} className={styles.avatar} />
+                    {post.avatarUrl ? (
+                        <Image unoptimized width={42} height={42} src={post.avatarUrl} alt="" className={styles.avatar} />
+                    ) : (
+                        <span className={styles.avatar} aria-hidden="true">{post.username.slice(0, 1).toUpperCase()}</span>
+                    )}
                     <div className={styles.userInfo}>
-                        <Link href={`/profile/${encodeURIComponent(post.username)}`} className={styles.username} style={{ textDecoration: 'none', color: 'inherit' }}>
+                        <Link href={`/profile/${encodeURIComponent(post.username)}`} className={styles.username}>
                             {post.username}
                         </Link>
-                        <span className={styles.declaredStyleHeader}>{post.style}</span>
+                        <span className={styles.byline}>{new Date(post.createdAt).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}</span>
                     </div>
 
                     {/* Circle Icon and Delete Button */}
                     <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
                         {user?.id === post.userId && (
                             <button
+                                type="button"
+                                aria-label="Delete post"
                                 onClick={handleDelete}
                                 className={styles.deleteButton}
                                 title="Delete Post"
@@ -221,6 +148,8 @@ export default function PostDetailView({ id }: { id: string }) {
                             </button>
                         )}
                         <button
+                            type="button"
+                            aria-label="Add to Circle Spotlight"
                             onClick={() => setIsSpotlightModalOpen(true)}
                             className={styles.userSectionCircleButton}
                             title="Add to Circle Spotlight"
@@ -231,21 +160,17 @@ export default function PostDetailView({ id }: { id: string }) {
                     </div>
                 </section>
 
-                {/* Media Gallery */}
-                <section className={`${styles.gallery} ${galleryClass}`}>
-                    {post.images.map((img, idx) => (
-                        <div key={idx} className={styles.imageWrapper} onClick={() => setFullscreenImage(img)}>
-                            <img src={img} alt={`Look detail ${idx + 1}`} className={styles.image} />
-                        </div>
-                    ))}
-                </section>
+                {enabled ? <Snap key={post.id+':'+(user?.id ?? 'guest')} post={post} owner={user?.id===post.userId}/> : <Gallery key={post.id} {...post} />}
 
                 {/* Content Section */}
                 <section className={styles.contentSection}>
-                    {/* Interactive Style Chips */}
+                    <div className={styles.declaredStyle}><strong>Declared style · {post.style}</strong></div>
+                    {voteFailure ? <div className={styles.errorMessage} role="alert">Couldn’t load votes. <button type="button"
+                        onClick={() => { setVotes(null); setVoteFailure(false); setError(null); setRetry(n => n + 1); }}>Retry</button></div>
+                    : !votes ? <p role="status">Loading votes…</p> : (
                     <div className={styles.chipSection}>
                         {/* Declared Primary */}
-                        <StyleChip
+                        <StyleChip disabled={saving}
                             label={post.style}
                             count={declaredCount}
                             isDeclared={true}
@@ -255,10 +180,10 @@ export default function PostDetailView({ id }: { id: string }) {
 
                         {/* Suggested Secondary */}
                         {suggestedStyles.map(s => (
-                            <StyleChip
+                            <StyleChip disabled={saving}
                                 key={s}
                                 label={s}
-                                count={votes.filter(v => v.style === s).length}
+                                count={counts.get(s) ?? 0}
                                 isDeclared={false}
                                 isVoted={userVotes.has(s)}
                                 onClick={() => handleVote(s, 'SUGGESTED')}
@@ -267,12 +192,12 @@ export default function PostDetailView({ id }: { id: string }) {
 
                         {/* Suggest Button */}
                         {suggestedStyles.length < MAX_SUGGESTIONS && (
-                            <button className={styles.suggestButton} onClick={() => setIsModalOpen(true)}>+</button>
+                            <button type="button" disabled={saving} aria-label="Suggest a style" className={styles.suggestButton} onClick={() => setIsModalOpen(true)}>+</button>
                         )}
-                    </div>
+                    </div>)}
 
                     {/* Error Message */}
-                    {error && <div className={styles.errorMessage}>{error}</div>}
+                    {error && <div role="alert" className={styles.errorMessage}>{error}</div>}
 
                     {/* Caption */}
                     {post.caption && (
@@ -283,20 +208,11 @@ export default function PostDetailView({ id }: { id: string }) {
                     )}
 
                     <div className={styles.location}>
-                        <span>📍 {post.countryName || "Everywhere"}</span>
-                        <span>•</span>
-                        <span>{new Date(post.createdAt).toLocaleDateString()}</span>
-                        {/* Changed relative time to date string for simplicity or keep logic if imported */}
+                        <span><PinIcon /> {post.countryName || "Everywhere"}</span>
+                        {post.substyle && <span>{post.substyle}</span>}
+                        <Link href={`/style/${encodeURIComponent(post.style)}`}>Explore {post.style} <ChevronRightIcon /></Link>
                     </div>
                 </section>
-
-                {/* Modals */}
-                {fullscreenImage && (
-                    <div className={styles.modal} onClick={() => setFullscreenImage(null)}>
-                        <button className={styles.modalClose}>×</button>
-                        <img src={fullscreenImage} alt="Fullscreen view" className={styles.modalImage} />
-                    </div>
-                )}
 
                 {isModalOpen && (
                     <StyleSuggestionModal

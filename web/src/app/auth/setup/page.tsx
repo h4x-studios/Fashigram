@@ -6,6 +6,10 @@ import { useAuth } from "../../contexts/AuthContext";
 import { supabase } from "../../../supabase/config";
 import styles from "../auth.module.css";
 
+function returningToCreate() {
+    return new URLSearchParams(window.location.search).get('next') === '/create';
+}
+
 export default function SetupPage() {
     const { user, refreshProfile, loading: authLoading } = useAuth();
     const router = useRouter();
@@ -15,7 +19,7 @@ export default function SetupPage() {
 
     useEffect(() => {
         if (!authLoading && !user) {
-            router.push("/auth/login");
+            router.replace(returningToCreate() ? "/auth/login?next=/create" : "/auth/login");
         }
     }, [user, authLoading, router]);
 
@@ -60,7 +64,7 @@ export default function SetupPage() {
                 setError(updateError.message);
             } else {
                 await refreshProfile();
-                router.push("/profile/you");
+                router.replace(returningToCreate() ? "/create" : "/profile/you");
             }
         } catch (err) {
             setError("An unexpected error occurred.");
@@ -74,20 +78,21 @@ export default function SetupPage() {
     if (!user) return null;
 
     return (
-        <div className={styles.container}>
-            <div className={styles.card}>
-                <h2 style={{ fontSize: '20px', fontWeight: 600, marginBottom: '16px', color: '#333' }}>
-                    Welcome to Fashigram!
-                </h2>
-                <p style={{ marginBottom: '24px', color: '#666', fontSize: '15px', lineHeight: '1.5' }}>
+        <main className={styles.container}>
+            <section className={styles.card}>
+                <h1 className={styles.logo}>Welcome to Fashigram!</h1>
+                <p>
                     Choose a unique username to complete your account.
                 </p>
 
-                {error && <div className={styles.error}>{error}</div>}
+                {error && <div role="alert" className={styles.error}>{error}</div>}
 
                 <form onSubmit={handleSave} className={styles.form}>
                     <div className={styles.inputGroup}>
+                        <label htmlFor="username">Username</label>
                         <input
+                            id="username"
+                            autoComplete="username"
                             type="text"
                             placeholder="Pick a username"
                             className={styles.input}
@@ -101,7 +106,7 @@ export default function SetupPage() {
                         {loading ? 'Finalizing...' : 'Complete Account'}
                     </button>
                 </form>
-            </div>
-        </div>
+            </section>
+        </main>
     );
 }

@@ -1,42 +1,36 @@
 "use client";
 
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname } from 'next/navigation';
+import { useAuth } from '../contexts/AuthContext';
 import Link from 'next/link';
-import { HomeIcon, GlobeIcon, PlusIcon, UserIcon } from './Icons';
+import { HomeIcon, PlusIcon, UserIcon } from './Icons';
 import CircleIcon from './CircleIcon';
 import styles from './BottomNav.module.css';
 
 export default function BottomNav() {
     const pathname = usePathname();
-    const router = useRouter();
-
-    const isActive = (path: string) => {
-        if (path === '/' && pathname === '/') return true;
-        if (path !== '/' && pathname?.startsWith(path)) return true;
-        return false;
-    };
+    const { user, loading } = useAuth();
+    const home = pathname === '/';
+    const profile = pathname.startsWith('/profile/');
 
     return (
-        <nav className={styles.nav}>
+        <nav aria-label="Main" className={styles.nav}>
             <div className={styles.navInner}>
-                <Link href="/" className={`${styles.item} ${isActive('/') ? styles.active : ''}`}>
-                    <HomeIcon className={styles.icon} filled={true} />
+                <Link href="/" className={styles.item} aria-current={home ? 'page' : undefined}>
+                    <HomeIcon className={styles.icon} filled={home} />
+                    Home
                 </Link>
-
-                <div className={styles.fabContainer} onClick={() => router.push('/create')}>
-                    <div className={styles.fab}>
-                        <PlusIcon className={styles.fabIcon} />
-                    </div>
-                </div>
-
-                <Link href="/circles" className={`${styles.item} ${isActive('/circles') ? styles.active : ''}`}>
-                    <div className={styles.circleIconContainer}>
-                        <CircleIcon size={0} staticIcon={!isActive('/circles')} animateOnHover={true} />
-                    </div>
+                <Link href="/create" className={styles.item} aria-current={pathname === '/create' ? 'page' : undefined}>
+                    <span className={styles.fab}><PlusIcon /></span>
+                    Create
                 </Link>
-
-                <Link href="/profile/you" className={`${styles.item} ${isActive('/profile') ? styles.active : ''}`}>
-                    <UserIcon className={styles.icon} filled={true} />
+                <Link href="/circles" className={styles.item} aria-current={pathname.startsWith('/circles') ? 'page' : undefined}>
+                    <CircleIcon size={30} className={styles.circleIcon} animateOnHover />
+                    Circles
+                </Link>
+                <Link href={loading || user ? '/profile/you' : '/auth/login'} className={styles.item} aria-current={profile ? 'page' : undefined}>
+                    <UserIcon className={styles.icon} filled={profile} />
+                    Profile
                 </Link>
             </div>
         </nav>

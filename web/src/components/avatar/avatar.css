@@ -102,3 +102,12 @@
 .worn-badge { position:relative;display:inline-block;overflow:hidden;flex:none;border-radius:50%;background:#f6e0e4 }
 .worn-badge > svg { position:absolute;inset:0;width:100%;height:100% }
 .worn-badge > svg.definitions {width:0;height:0}
+
+.avatar-panel:has(.profile-avatar) { width: 100%; margin: 10px 0 0; border: 1px solid #e7d4dd; }
+.avatar-panel .profile-avatar { padding: 6px 14px; }
+.avatar-panel .profile-avatar > summary, .avatar-panel .sharing > summary { padding: 10px 0; min-height: 46px; font-weight: 700; }
+.avatar-panel .profile-avatar > summary span { color: var(--pink); font-weight: 600; font-size: 13px; margin-inline-start: 8px; }
+.avatar-panel .profile-avatar .appearance { min-height: 168px; margin: 4px 0 12px; }
+.avatar-panel .profile-avatar .profile-doll { height: 175px; }
+.avatar-panel .profile-avatar form { margin: 10px 0; }
+.avatar-panel .profile-avatar .sharing summary span { float: none; display: inline-block; margin-left: 6px; font-size: 13px; }

@@ -9,6 +9,7 @@ export interface PostData {
     avatarUrl?: string; // from user profile
     countryName?: string;
     images: string[];
+    descriptions?: string[];
     imagePaths?: string[]; // Optional storage paths
     style: string; // declared_genre
     substyle?: string;

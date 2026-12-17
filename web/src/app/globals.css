@@ -1,25 +1,46 @@
 :root {
-  --background: #F5F5F5;
-  --foreground: #111111;
-  --card-bg: #FFFFFF;
-  --primary-pink: #E91E63;
-  --primary-pink-hover: #D81B60;
+  color-scheme: light;
+  --background: #fffdfa;
+  --background-secondary: #f0eef0;
+  --foreground: #241c25;
+  --card-bg: #fffdfa;
+  --primary-pink: #bc1453;
+  --primary-pink-hover: #9c1249;
+  --action-bg: #bc1453;
+  --action-ink: #ffffff;
+  --accent-soft: #fff0f6;
   --text-primary: #111111;
-  --text-secondary: #666666;
-  --border-light: #E0E0E0;
+  --text-secondary: #565157;
+  --text-tertiary: #69616a;
+  --border-light: #e0dce0;
+  --control-border: #8b8189;
+  --focus: #82205b;
   --radius-sm: 8px;
   --radius-md: 12px;
   --radius-lg: 24px;
+  --header-height: 60px;
+  --nav-height: calc(72px + env(safe-area-inset-bottom, 0px));
+  --page-height: calc(100dvh - var(--header-height) - var(--nav-height));
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #000000;
-    --foreground: #ffffff;
-    --card-bg: #111111;
-    --text-primary: #ffffff;
-    --text-secondary: #aaaaaa;
-    --border-light: #333333;
+    color-scheme: dark;
+    --background: #1b161e;
+    --background-secondary: #2c292e;
+    --foreground: #fcf9fc;
+    --card-bg: #201a23;
+    --primary-pink: #ff91b9;
+    --primary-pink-hover: #ffbad6;
+    --action-bg: #ff93be;
+    --action-ink: #360e22;
+    --accent-soft: #412434;
+    --text-primary: #fcf9fc;
+    --text-secondary: #d4ced5;
+    --text-tertiary: #b8b1b8;
+    --border-light: #423e45;
+    --control-border: #938b95;
+    --focus: #ffc2db;
   }
 }
 
@@ -29,16 +50,16 @@
   margin: 0;
 }
 
+html {
+  scroll-padding-top: calc(var(--header-height) + 8px);
+  scroll-padding-bottom: calc(var(--nav-height) + 16px);
+}
+
 body {
   color: var(--text-primary);
   background: var(--background);
   font-family: var(--font-outfit), sans-serif;
-  max-width: 100vw;
-  overflow-x: hidden;
-  padding-top: 60px;
-  /* Space for GlobalHeader */
-  padding-bottom: 80px;
-  /* Space for BottomNav */
+  padding-bottom: var(--nav-height);
 }
 
 a {
@@ -46,6 +67,30 @@ a {
   text-decoration: none;
 }
 
-button {
+button, input, select, textarea {
   font-family: inherit;
 }
+
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+
+@media (min-width: 1100px) {
+  :root {
+    --header-height: 80px;
+    --nav-height: 0px;
+  }
+}
+
+.missing-photo { position: absolute; inset: 0; display: grid; place-items: center; font-size: 14px; text-align:center; color:var(--text-secondary); background:var(--background-secondary); }

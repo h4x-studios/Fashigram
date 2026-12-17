@@ -1,13 +1,18 @@
 "use client";
 
-import { useState, ChangeEvent } from "react";
+import Image from "next/image";
+import Link from "next/link";
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { demoStore } from "../demo-store";
-import { useAuth } from "../contexts/AuthContext";
+import { useAuth, type AppUser } from "../contexts/AuthContext";
+import Editor from '../credits/Editor';
+import { enabled, empty, hasCredits, remap } from '../credits/model';
+import Gallery from '../post/Gallery';
+import { CameraIcon } from "../components/Icons";
+import { STYLES, getSubstylesForStyle } from "../data/styles";
+import { useSupabaseUpload, photoError, photoTypes, type UploadedPhoto } from "@/hooks/useSupabaseUpload";
 import styles from "./create.module.css";
-
-import { STYLES } from "../data/styles";
-import { useSupabaseUpload } from "@/hooks/useSupabaseUpload";
 
 // Comprehensive list of countries ISO-3166-1 Alpha-2
 const COUNTRIES = [
@@ -252,182 +257,317 @@ const COUNTRIES = [
     { code: "ZW", name: "Zimbabwe" }
 ];
 
+type Photo = {
+    id: string;
+    file: File;
+    description?: string;
+    uploaded?: UploadedPhoto;
+    error?: string;
+};
+
+const maxPhotos = 3;
 
 export default function CreatePost() {
+    const { user, loading } = useAuth();
     const router = useRouter();
-    const { user } = useAuth();
-    const { uploadFile, isUploading } = useSupabaseUpload();
-    const [images, setImages] = useState<string[]>([]);
-    const [imagePaths, setImagePaths] = useState<string[]>([]);
+
+    useEffect(() => {
+        if (!loading && user?.is_placeholder_username) router.replace('/auth/setup?next=/create');
+    }, [user, loading, router]);
+
+    if (loading || user?.is_placeholder_username) {
+        return <main className={styles.container} role="status">Checking your profile…</main>;
+    }
+    if (!user) {
+        return (
+            <main className={styles.container}>
+                <section className={styles.gate}>
+                    <h1 className={styles.title}>Share a look</h1>
+                    <p>Sign in before choosing photos. You’ll come back here to add up to three photos and choose a style.</p>
+                    <Link className={styles.submitButton} href="/auth/login?next=/create">Sign in to post</Link>
+                    <Link className={styles.browse} href="/">Browse looks</Link>
+                </section>
+            </main>
+        );
+    }
+
+    // Changing accounts must clear any photos and retry ID belonging to the previous member.
+    return <PostForm key={user.id} user={user} />;
+}
+
+function PostForm({ user }: { user: AppUser }) {
+    const { uploadFile } = useSupabaseUpload();
+    const [photos, setPhotos] = useState<Photo[]>([]);
+    const [editing,setEditing]=useState(false);
+    const [credits,setCredits]=useState(empty);
+    const [uploading, setUploading] = useState(false);
+    const [uploadNotice, setUploadNotice] = useState("");
     const [style, setStyle] = useState("");
+    const [substyle, setSubstyle] = useState("");
+    const preview = useRef<HTMLDialogElement>(null);
     const [caption, setCaption] = useState("");
     const [country, setCountry] = useState("");
+    const [posting, setPosting] = useState(false);
+    const [postError, setPostError] = useState("");
+    const publishArea = useRef<HTMLDivElement>(null);
+    const busy = useRef(false);
+    const active = useRef(true);
+    const lastAttempt = useRef<{ fingerprint: string; id: string; createdAt: string } | null>(null);
 
-    const handleImageUpload = async (e: ChangeEvent<HTMLInputElement>) => {
-        if (e.target.files && e.target.files.length > 0) {
-            if (images.length >= 3) return;
-            const file = e.target.files[0];
+    useEffect(() => {
+        active.current = true;
+        return () => { active.current = false; };
+    }, []);
 
-            const result = await uploadFile(file);
-            if (result) {
-                setImages([...images, result.url]);
-                setImagePaths([...imagePaths, result.path]);
+    useEffect(() => {
+        if (!postError) return;
+        // Adding the error changes the height after submit. Keep both the
+        // explanation and the retry button above the fixed mobile navigation.
+        publishArea.current?.scrollIntoView({ block: "center" });
+        publishArea.current?.querySelector<HTMLButtonElement>('button[type="submit"]')?.focus({ preventScroll: true });
+    }, [postError]);
+
+    const selectedStyle = STYLES.find(name => name.toLowerCase() === style.trim().toLowerCase());
+    const uploaded = photos.flatMap(photo => photo.uploaded ? [photo.uploaded] : []);
+    const ready = !!selectedStyle && uploaded.length > 0 && uploaded.length === photos.length;
+    const remaining = maxPhotos - photos.length;
+    const substyles = selectedStyle ? getSubstylesForStyle(selectedStyle) : [];
+
+    function move(index: number, direction: number) {
+        if (busy.current) return;
+        const to = index + direction;
+        if (to < 0 || to >= photos.length) return;
+        setPostError("");
+        const order=photos.map((_,i)=>i);
+        order.splice(to,0,...order.splice(index,1));
+        setCredits(value=>remap(value,order));
+        setPhotos(current => {
+            const next = [...current];
+            next.splice(to, 0, ...next.splice(index, 1));
+            return next;
+        });
+    }
+
+    async function upload(batch: Photo[]) {
+        if (busy.current) return;
+        busy.current = true;
+        setUploading(true);
+        setPostError("");
+        try {
+            for (const photo of batch) {
+                if (!active.current) return;
+                const update = (result: Photo) => {
+                    setPhotos(current => current.map(item => item.id === photo.id ? result : item));
+                };
+                update({ ...photo, error: undefined });
+                const result = await uploadFile(photo.file, error => update({ ...photo, error }));
+                if (result) update({ ...photo, error: undefined, uploaded: result });
             }
+        } finally {
+            setUploading(false);
+            busy.current = false;
         }
-    };
+    }
 
-    const handleSubmit = async () => {
-        // Wait for upload? Button disabled if uploading.
+    function addPhotos(event: ChangeEvent<HTMLInputElement>) {
+        const files = Array.from(event.target.files || []);
+        event.target.value = "";
+        if (busy.current || !files.length || !remaining) return;
+        const batch = files.slice(0, remaining).map(file => ({ id: crypto.randomUUID(), file }));
+        setUploadNotice(files.length > remaining
+            ? "This look can have up to three photos. Extra files were skipped."
+            : "");
+        setPhotos(current => [...current, ...batch]);
+        void upload(batch);
+    }
 
-        // Mock ID no longer needed if DB auto-generates, but PostData needs an ID?
-        // SupabaseStore inserts. We can pass a "placeholder" ID since DB ignores it?
-        // Or we should update savePost signature to NOT require ID.
-        // But PostData interface has ID.
-        // I'll leave the random ID here, SupabaseStore insert will likely use gen_random_uuid in DB and return real ID.
-        // But SupabaseStore.savePost implementation didn't return the ID, it returned void.
-        // It did: `const { data: postData } = await insert...select()`.
-        // But it didn't return it to caller.
-        // This is a problem if we want to redirect to /post/NEW_ID.
+    function removePhoto(id: string) {
+        if (busy.current) return;
+        setUploadNotice("");
+        setPostError("");
+        const keep=photos.map((_,i)=>i).filter(i=>photos[i].id!==id);
+        setCredits(value=>keep.length ? remap(value,keep) : empty);
+        setPhotos(current => current.filter(photo => photo.id !== id));
+    }
 
-        // Refactor SupabaseStore.savePost to return string (ID).
-        // For now, I'll pass a UUID generated here if possible? Supabase usually ignores it if default unless we force it.
-        // Actually, SupabaseStore.savePost takes `PostData` which HAS an ID.
-        // My implementation: `.insert({ ..., declared_genre: post.style })`. It didn't specify ID in insert!
-        // So DB generated it.
-        // So the `post.id` passed to savePost was IGNORED.
-        // Meaning `router.push('/post/' + mockPostId)` will go to a 404 because the REAL ID is different.
-
-        // CRITICAL FIX: Update SupabaseStore.savePost to return the proper ID.
-        // And update `create/page` to use it.
-
-        // I cannot fix SupabaseStore right now in this turn (one tool at a time logic?).
-        // I can fix it in next turn.
-
-        // I will assume savePost returns ID (I will update it next).
-
-        const mockPostId = `post-${Date.now()}`; // Placeholder
-        const countryName = COUNTRIES.find(c => c.code === country)?.name || "Everywhere";
+    async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+        event.preventDefault();
+        if (busy.current || !ready || !selectedStyle) return;
+        busy.current = true;
+        setPosting(true);
+        setPostError("");
 
         try {
-            // We need to cast savePost return value if TS complains, or update Types.
-            // Types.ts PostData definition is fine.
-            // SupabaseStore.ts defined savePost(post: PostData): Promise<void>.
-            // I MUST update SupabaseStore first or accept the break.
-
-            // I will update this file to Expect a return value.
-            // Then I will update SupabaseStore to return it.
-
-            // @ts-ignore
-            const newId = await demoStore.savePost({
-                id: mockPostId,
-                username: user ? user.username : "You",
-                avatarUrl: user?.avatar_url,
-                countryName: countryName,
-                images: images,
-                imagePaths: imagePaths,
-                style: style,
-                caption: caption,
-                createdAt: new Date().toISOString()
-            });
-
-            // If savePost returns void currently, newId is undefined.
-            // I'll update store next.
-            if (newId) {
-                router.push(`/post/${newId}`);
-            } else {
-                // Fallback if I forget to update store
-                router.push('/');
+            const content = {
+                userId: user.id,
+                countryName: COUNTRIES.find(c => c.code === country)?.name || "Everywhere",
+                images: uploaded.map(image => image.url),
+                imagePaths: uploaded.map(image => image.path),
+                style: selectedStyle,
+                substyle: substyle || undefined,
+                descriptions: photos.map(photo => photo.description?.trim() || ""),
+                caption,
+                credits:hasCredits(credits)?credits:undefined,
+            };
+            // A lost response can follow a successful write. Reuse its ID whenever the same content is retried.
+            const fingerprint = JSON.stringify(content);
+            if (lastAttempt.current?.fingerprint !== fingerprint) {
+                lastAttempt.current = { fingerprint, id: crypto.randomUUID(), createdAt: new Date().toISOString() };
             }
-        } catch (e) {
-            console.error(e);
-            alert("Failed to create post");
+            const { id, createdAt } = lastAttempt.current;
+            const newId = await demoStore.savePost({
+                ...content,
+                id,
+                createdAt,
+                username: user.username,
+                avatarUrl: user.avatar_url,
+            });
+            if (!newId) throw Error('Missing post ID');
+            // A committed publication must not strand the author in a pending client transition.
+            if (active.current) window.location.replace('/post/'+encodeURIComponent(newId));
+        } catch (err) {
+            setPostError(err instanceof Error && err.message==='credits' ?
+                "Your wardrobe changed. Review What I wore before posting again." : "We couldn’t confirm your post. Your photos and details are still here. Try again.");
+            busy.current = false;
+            setPosting(false);
         }
-    };
-
-    const isValid = images.length >= 1 && style.length > 0;
+    }
 
     return (
-        <div className={styles.container}>
-            {/* Image Upload */}
-
-            {/* Image Upload */}
-            <label className={styles.uploadSection}>
-                {images.length === 0 ? (
-                    <>
-                        <span className={styles.uploadIcon}>+</span>
-                        <span className={styles.uploadLabel}>Add Photos (1–3)</span>
-                    </>
-                ) : (
-                    <div className={styles.previewGrid}>
-                        {images.map((src, i) => (
-                            <img key={i} src={src} className={styles.previewImage} alt={`preview ${i}`} />
+        <main className={styles.container}>
+            <h1 className={styles.title}>Share a look</h1>
+            <form className={styles.form} onSubmit={handleSubmit}>
+                <fieldset className={styles.photos} disabled={posting || uploading}>
+                    <legend className={styles.label}>Photos <span className={styles.muted}>{photos.length} of {maxPhotos}</span></legend>
+                    <p id="photo-help" className={styles.helperText}>
+                        Add 1–3 photos in order. JPEG, PNG, GIF or WebP, up to 10 MB each.
+                    </p>
+                    <ol className={styles.photoList}>
+                        {photos.map((photo, index) => (
+                            <li key={photo.id} className={styles.photo}>
+                                <div className={styles.preview}>
+                                    {photo.uploaded && <Image unoptimized fill src={photo.uploaded.url}
+                                        alt={`Photo ${index + 1}`} style={{ objectFit: 'cover' }} />}
+                                    <span>{index === 0 ? '1 · Cover' : index + 1}</span>
+                                </div>
+                                <span className={styles.filename} title={photo.file.name}>{photo.file.name}</span>
+                                {photo.error ? (
+                                    <>
+                                        <p className={styles.error} role="alert">{photo.error}</p>
+                                        {!photoError(photo.file) && (
+                                            <button className={styles.inlineButton} type="button"
+                                                aria-label={`Retry photo ${index + 1}`} onClick={() => void upload([photo])}>
+                                                Retry
+                                            </button>
+                                        )}
+                                    </>
+                                ) : !photo.uploaded && <span className={styles.helperText}>Uploading…</span>}
+                                {photos.length > 1 && <div className={styles.order}>
+                                    {index > 0 && <button type="button" aria-label={`Move photo ${index + 1} earlier`}
+                                        onClick={() => move(index, -1)}>←</button>}
+                                    {index < photos.length - 1 && <button type="button" aria-label={`Move photo ${index + 1} later`}
+                                        onClick={() => move(index, 1)}>→</button>}
+                                </div>}
+                                <button className={styles.inlineButton} type="button"
+                                    aria-label={`Remove photo ${index + 1}`} onClick={() => removePhoto(photo.id)}>
+                                    Remove
+                                </button>
+                            </li>
                         ))}
-                        {images.length < 3 && (
-                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', border: '1px dashed #ccc', borderRadius: '8px' }}>
-                                {isUploading ? (
-                                    <span style={{ fontSize: '14px', color: '#666' }}>...</span>
-                                ) : (
-                                    <span style={{ fontSize: '24px', color: '#ccc' }}>+</span>
-                                )}
-                            </div>
-                        )}
-                    </div>
-                )}
-                <input
-                    type="file"
-                    accept="image/*"
-                    className={styles.hiddenInput}
-                    onChange={handleImageUpload}
-                />
-            </label>
+                        {remaining > 0 && <li>
+                            <label className={styles.uploadSection}>
+                                <CameraIcon />
+                                {photos.length ? 'Add' : 'Add photos'}
+                                <input type="file" multiple accept={photoTypes.join(',')} aria-describedby="photo-help"
+                                    className={styles.fileInput} onChange={addPhotos} />
+                            </label>
+                        </li>}
+                    </ol>
+                    {!!photos.length && <details className={styles.descriptions}>
+                        <summary>Photo descriptions (optional)</summary>
+                        <p className={styles.helperText}>Describe the clothes in each photo for people who use a screen reader.</p>
+                        {photos.map((photo, index) => <label key={photo.id}>Photo {index + 1}
+                            <input className={styles.input} maxLength={240} value={photo.description || ""}
+                                onChange={event => {
+                                    const value = event.target.value;
+                                    setPostError("");
+                                    setPhotos(current => current.map(item => item.id === photo.id ? { ...item, description: value } : item));
+                                }} />
+                        </label>)}
+                    </details>}
+                    <div role="status" className={styles.helperText}>{uploadNotice}</div>
+                </fieldset>
+                {enabled && !!uploaded.length && uploaded.length===photos.length && <div>
+                    <button type="button" className={styles.review} disabled={uploading||posting}
+                        onClick={()=>setEditing(true)}>{hasCredits(credits)?'Edit credits':'What I wore · Add from Coordex'}</button>
+                    {hasCredits(credits) && <p className={styles.helperText}>{[credits.coord?.title,...credits.pieces.map(p=>p.label)].filter(Boolean).join(' · ')}</p>}
+                </div>}
 
-            {/* Style */}
-            <div className={styles.formGroup}>
-                <label className={styles.label}>I am posting this as:</label>
-                <input
-                    list="styles"
-                    placeholder="+ Set style"
-                    className={styles.input}
-                    value={style}
-                    onChange={(e) => setStyle(e.target.value)}
-                />
-                <datalist id="styles">
-                    {STYLES.map(s => <option key={s} value={s} />)}
-                </datalist>
-                <span className={styles.helperText}>
-                    This sets where your post appears. Others can suggest additional styles.
-                </span>
-            </div>
+                <div>
+                    <label className={styles.label} htmlFor="post-style">I am posting this as:</label>
+                    <input id="post-style" list="styles" placeholder="+ Set style" className={styles.input}
+                        required disabled={posting} value={style} autoComplete="off" aria-describedby="style-help" aria-invalid={!!style && !selectedStyle}
+                        onChange={e => {
+                            if (selectedStyle?.toLowerCase() !== e.target.value.trim().toLowerCase()) setSubstyle("");
+                            setStyle(e.target.value);
+                            setPostError("");
+                        }} />
+                    <datalist id="styles">
+                        {STYLES.map(name => <option key={name} value={name} />)}
+                    </datalist>
+                    <p id="style-help" className={style && !selectedStyle ? styles.error : styles.helperText}>
+                        {style && !selectedStyle
+                            ? 'Choose a style from the list.'
+                            : 'Choose one main style. Others can suggest additional styles.'}
+                    </p>
+                </div>
 
-            {/* Caption */}
-            <div className={styles.formGroup}>
-                <label className={styles.label}>
-                    Caption <span className={styles.optionalText}>(optional)</span>
-                </label>
-                <textarea
-                    className={styles.textarea}
-                    placeholder="Write something about this look..."
-                    value={caption}
-                    onChange={(e) => setCaption(e.target.value)}
-                />
-            </div>
+                {substyles.length > 0 && <div>
+                    <label className={styles.label} htmlFor="substyle">Substyle <span className={styles.muted}>(optional)</span></label>
+                    <select id="substyle" className={styles.input} disabled={posting} value={substyle}
+                        onChange={event => { setSubstyle(event.target.value); setPostError(""); }}>
+                        <option value="">No substyle</option>
+                        {substyles.map(name => <option key={name}>{name}</option>)}
+                    </select>
+                </div>}
 
-            {/* Country */}
-            <div className={styles.formGroup}>
-                <label className={styles.label}>Location</label>
-                <select
-                    className={styles.select}
-                    value={country}
-                    onChange={(e) => setCountry(e.target.value)}
-                >
-                    <option value="">Everywhere (Default)</option>
-                    {COUNTRIES.map(c => <option key={c.code} value={c.code}>{c.name}</option>)}
-                </select>
-            </div>
+                <div>
+                    <label className={styles.label} htmlFor="caption">Caption <span className={styles.muted}>(optional)</span></label>
+                    <textarea id="caption" className={styles.input} placeholder="Write about this look…"
+                        disabled={posting} value={caption} onChange={e => { setCaption(e.target.value); setPostError(""); }} />
+                </div>
 
-            <button className={styles.submitButton} disabled={!isValid || isUploading} onClick={handleSubmit}>
-                {isUploading ? 'Uploading...' : 'Post'}
-            </button>
-        </div>
+                <div>
+                    <label className={styles.label} htmlFor="country">Country <span className={styles.muted}>(optional)</span></label>
+                    <select id="country" className={styles.input} disabled={posting} value={country}
+                        onChange={e => { setCountry(e.target.value); setPostError(""); }}>
+                        <option value="">Everywhere</option>
+                        {COUNTRIES.map(c => <option key={c.code} value={c.code}>{c.name}</option>)}
+                    </select>
+                </div>
+
+                <div ref={publishArea}>
+                    <button className={styles.review} type="button" disabled={!ready || uploading || posting}
+                        onClick={() => preview.current?.showModal()}>Preview look</button>
+                    {postError && <p role="alert" className={styles.error}>{postError}</p>}
+                    <button className={styles.submitButton} type="submit" disabled={!ready || uploading || posting}>
+                        {posting ? 'Posting…' : uploading ? 'Uploading…' : postError ? 'Retry post' : 'Post'}
+                    </button>
+                </div>
+            </form>
+            {editing && <Editor images={uploaded.map(image=>image.url)} initial={credits} onClose={()=>setEditing(false)}
+                onSave={value=>{setCredits(value);setEditing(false);setPostError('');}}/>}
+            <dialog ref={preview} className={styles.dialog} aria-label="Preview look">
+                <div className={styles.previewTitle}>
+                    <strong>{selectedStyle}{substyle && ' · ' + substyle}</strong>
+                    <button type="button" className={styles.inlineButton} onClick={() => preview.current?.close()}>Done</button>
+                </div>
+                {ready && <Gallery key={photos.map(photo => photo.id).join(':')} images={uploaded.map(image => image.url)}
+                    descriptions={photos.map(photo => photo.description || '')} style={selectedStyle || ''} username={user.username} />}
+                {hasCredits(credits) && <p>What I wore · {[credits.coord?.title,...credits.pieces.map(p=>p.label)].filter(Boolean).join(' · ')}</p>}
+                <p>{caption}</p>
+                <p>{COUNTRIES.find(c => c.code === country)?.name || 'Everywhere'}</p>
+            </dialog>
+        </main>
     );
 }
