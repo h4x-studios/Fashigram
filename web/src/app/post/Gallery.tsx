@@ -72,7 +72,10 @@ export default function Gallery({ images, descriptions, style, username, onPhoto
                 {images.map((src, i) => (
                     <button type="button" key={i} aria-label={`Show photo ${i + 1}`} aria-pressed={i === index}
                         onClick={() => { setIndex(i); onPhoto?.(i); }}>
-                        <LookImage src={src} alt="" sizes="54px" />
+                        <LookImage src={src} alt="" sizes="(max-width: 390px) 44px, 48px" eager
+                            placeholder={<span aria-hidden="true" className={styles.placeholder}>
+                                <StackIcon /> {i + 1}
+                            </span>} />
                     </button>
                 ))}
             </div>}

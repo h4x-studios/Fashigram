@@ -53,7 +53,7 @@ async function run() {
     assert.equal(remote.status(),200);
     assert.equal(remote.headers()['content-type'],'image/webp');
     let release;
-    const delayed=new Promise(resolve=>{release=resolve;});
+    let delayed=new Promise(resolve=>{release=resolve;});
     page.on('pageerror',e=>errors.push(e.message));
     let session=user, settings={ref:'fake',audience:'hidden',onProfile:false,closetEnabled:null};
     let votes=[{user_id:'other',post_id:posts[0].id,vote_type:'SUGGESTED',genre:'Vintage'}];
@@ -150,9 +150,25 @@ async function run() {
     const normal=posts[2].post_images;
     posts[2].post_images=normal.map((im,i)=>({...im,url:photo(i+6)}));
     for(const i of [1,2,0]){
-      await go(href(i));
       const count=posts[i].post_images.length;
-      await btn('View '+posts[i].declared_genre+' photo 1 of '+count+' full screen').click();
+      delayed=new Promise(resolve=>{release=resolve;});
+      await go(href(i));
+      const mainPhoto=btn('View '+posts[i].declared_genre+' photo 1 of '+count+' full screen');
+      const thumbs=page.locator('button[aria-label^="Show photo "]');
+      await mainPhoto.waitFor();
+      assert.equal(await thumbs.count(),count>1?count:0);
+      assert.deepEqual((await thumbs.allTextContents()).map(t=>t.trim()),
+        count>1?posts[i].post_images.map((_,n)=>String(n+1)):[]);
+      release();
+      if(count>1){
+        const previews=await thumbs.locator('img').evaluateAll(images=>Promise.all(images.map(async img=>{
+          await img.decode();
+          return [img.loading,img.currentSrc];
+        })));
+        assert.deepEqual(previews,posts[i].post_images.map(photo=>['eager',photo.url]));
+        await thumbs.locator('span[aria-hidden=true]').first().waitFor({state:'detached'});
+      }
+      await mainPhoto.click();
       const modal=page.getByRole('dialog');
       await modal.waitFor();
       assert.equal(await btn('Next →').count(),count>1?1:0);
@@ -169,6 +185,9 @@ async function run() {
       await page.waitForFunction(()=>document.activeElement?.getAttribute('aria-label')?.includes('full screen'));
     }
     posts[2].post_images=normal;
+    await btn('Show photo 3').click();
+    await btn('View Lolita photo 3 of 3 full screen').waitFor();
+    assert.equal(await btn('Show photo 3').getAttribute('aria-pressed'),'true');
     await btn('Show photo 1').click();
     const chip=n=>btn('Declared style Lolita, '+n+(n===1?' vote':' votes'));
     await chip(0).waitFor();

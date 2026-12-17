@@ -16,6 +16,11 @@
 .count svg { width: 16px; height: 16px; }
 .rail { display: flex; justify-content: center; gap: 10px; grid-column: 2; }
 .rail button { position: relative; width: 48px; height: 54px; border-radius: 6px; overflow: hidden; }
+.placeholder {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 4px;
+    background: var(--background-secondary); color: var(--text-secondary); font-weight: 650;
+}
+.placeholder svg { width: 16px; height: 16px; }
 .rail [aria-pressed=true] { outline: 2px solid var(--primary-pink); outline-offset: 2px; }
 .rail button:focus-visible { outline: 3px dashed var(--focus); outline-offset: 3px; }
 .modal {
