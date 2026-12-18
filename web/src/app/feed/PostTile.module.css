@@ -6,9 +6,9 @@
     border-radius: 10px;
     background: var(--background-secondary);
 }
-.tile strong { display: block; margin: 6px 0 2px; font-size: 16px; letter-spacing: -.02em; }
+.tile strong { display: block; margin: 6px 0 2px; font-size: 1rem; letter-spacing: -.02em; }
 .tile:hover strong { color: var(--primary-pink); }
-.meta { color: var(--text-secondary); font-size: 13px; }
+.meta { color: var(--text-secondary); font-size: .8125rem; }
 .count {
     position: absolute;
     top: 8px;
@@ -16,7 +16,7 @@
     display: flex;
     align-items: center;
     gap: 4px;
-    font-size: 12px;
+    font-size: .75rem;
     font-weight: 650;
     color: white;
     padding: 4px 7px;
@@ -25,6 +25,6 @@
 }
 .count svg { width: 14px; height: 14px; }
 @media(min-width: 1100px) {
-    .tile strong { font-size: 18px; }
-    .meta { font-size: 14px; }
+    .tile strong { font-size: 1.125rem; }
+    .meta { font-size: .875rem; }
 }
