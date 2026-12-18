@@ -51,8 +51,12 @@
 }
 
 .username {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    margin-top: -8px;
     font-weight: 700;
-    font-size: 16px;
+    font-size: 1rem;
     color: var(--text-primary);
 }
 
