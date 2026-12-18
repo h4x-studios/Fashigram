@@ -197,3 +197,60 @@ textarea.input {
 .fileInput:disabled {
     cursor: not-allowed;
 }
+
+.reattach {
+    position: relative;
+    display: grid;
+    place-items: center;
+    min-height: 48px;
+    font-weight: 600;
+    color: var(--primary-pink);
+    cursor: pointer;
+}
+
+.reattach:focus-within {
+    outline: 3px solid var(--focus);
+    outline-offset: 3px;
+}
+
+@media (max-width: 1099px) {
+    .actions {
+        position: sticky;
+        bottom: calc(var(--nav-height) + 14px);
+        z-index: 2;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: stretch;
+        gap: 8px;
+        padding-block: 8px;
+        background: var(--background);
+        box-shadow: 0 -8px 10px 1px var(--background);
+    }
+
+    .actions .review,
+    .actions .submitButton {
+        flex: 1 1 7.75rem;
+        min-width: 0;
+        min-height: 48px;
+        margin: 0;
+        padding: 8px;
+        overflow-wrap: anywhere;
+    }
+
+    .actions .error { width: 100%; }
+
+    .form :is(button, input, textarea, select, summary) {
+        scroll-margin-bottom: 88px;
+    }
+
+    .form .input { min-width: 0; font-size: max(16px, 1rem); }
+
+    /* The typing surface takes priority over the sticky footer. Preserve an
+       in-flow route to both controls above the tabs when the keyboard opens. */
+    .actions[data-obscured],
+    .actions:has(.error) { position: static; }
+}
+
+@media (max-height: 440px) {
+    .actions { position: static; }
+}
