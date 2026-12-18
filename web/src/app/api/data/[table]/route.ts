@@ -1,11 +1,11 @@
-import { connectionHeaders, origin, privateHeaders, project } from '@/supabase/shared';
+import { connectionHeaders, isTrustedWrite, privateHeaders, project } from '@/supabase/shared';
 
 const tables = new Set(['users','posts','post_images','post_genre_votes','circles','circle_members','spotlight_entries']);
 async function relay(req:Request, {params}:{params:Promise<{table:string}>}) {
     const {table} = await params;
     if (!tables.has(table)) return new Response(null,{status:404});
     const write = req.method!=='GET' && req.method!=='HEAD';
-    if (write && req.headers.get('origin')!==origin) return new Response(null,{status:403});
+    if (write && !isTrustedWrite(req)) return new Response(null,{status:403});
     const headers = new Headers(await connectionHeaders());
     for (const name of ['accept','prefer','range','range-unit','content-type']) {
         const value = req.headers.get(name);
