@@ -1,5 +1,5 @@
 import { ALL_STYLES, getSubstylesForStyle } from '@/app/data/styles';
-import { origin, snapEnabled, privateHeaders, sharedClient } from '@/supabase/shared';
+import { isTrustedWrite, snapEnabled, privateHeaders, sharedClient } from '@/supabase/shared';
 
 type Photo = { url: string; path: string; description?: string };
 function isPhoto(value: unknown): value is Photo {
@@ -11,7 +11,7 @@ function isPhoto(value: unknown): value is Photo {
 
 export async function POST(request: Request) {
     const fail = (status: number) => new Response(null, { status, headers: privateHeaders });
-    if (request.headers.get('origin') !== origin) return fail(403);
+    if (!isTrustedWrite(request)) return fail(403);
     const body = await request.text();
     if (body.length > 65536) return fail(413);
 
