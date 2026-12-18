@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { demoStore } from "../demo-store";
 import { useAuth, type AppUser } from "../contexts/AuthContext";
@@ -11,7 +11,8 @@ import { enabled, empty, hasCredits, remap } from '../credits/model';
 import Gallery from '../post/Gallery';
 import { CameraIcon } from "../components/Icons";
 import { STYLES, getSubstylesForStyle } from "../data/styles";
-import { useSupabaseUpload, photoError, photoTypes, type UploadedPhoto } from "@/hooks/useSupabaseUpload";
+import { useSupabaseUpload, photoError, photoTypes } from "@/hooks/useSupabaseUpload";
+import { discardDraft, loadDraft, saveDraft, type Draft, type DraftPhoto } from './draft';
 import styles from "./create.module.css";
 
 // Comprehensive list of countries ISO-3166-1 Alpha-2
@@ -257,11 +258,8 @@ const COUNTRIES = [
     { code: "ZW", name: "Zimbabwe" }
 ];
 
-type Photo = {
-    id: string;
-    file: File;
-    description?: string;
-    uploaded?: UploadedPhoto;
+type Photo = DraftPhoto & {
+    file?: File;
     error?: string;
 };
 
@@ -296,27 +294,92 @@ export default function CreatePost() {
 }
 
 function PostForm({ user }: { user: AppUser }) {
+    const [saved, setSaved] = useState(() => loadDraft(user.id));
+    const [resume, setResume] = useState(false);
+    if (saved && !resume) {
+        const incomplete = saved.photos.some(photo => !photo.uploaded);
+        return <main className={styles.container}>
+            <section className={styles.gate}>
+                <h1 className={styles.title}>Continue your look?</h1>
+                <p>This tab has an unfinished draft for @{user.username}.</p>
+                {incomplete && <p>Choose unfinished photos again to complete the upload.</p>}
+                {saved.publication && <p>Check your profile before editing. Your last post may have gone through.</p>}
+                <button type="button" className={styles.submitButton} onClick={() => {
+                    // The draft may have expired while this prompt was visible.
+                    setSaved(loadDraft(user.id));
+                    setResume(true);
+                }}>Restore draft</button>
+                <button type="button" className={styles.inlineButton} onClick={() => {
+                    discardDraft();
+                    setSaved(null);
+                }}>Discard draft</button>
+            </section>
+        </main>;
+    }
+    return <Composer user={user} initial={saved} />;
+}
+
+function Composer({ user, initial }: { user: AppUser; initial: Draft | null }) {
     const { uploadFile } = useSupabaseUpload();
-    const [photos, setPhotos] = useState<Photo[]>([]);
+    const [photos, setPhotos] = useState<Photo[]>(initial?.photos ?? []);
     const [editing,setEditing]=useState(false);
-    const [credits,setCredits]=useState(empty);
+    const [credits,setCredits]=useState(enabled ? initial?.credits ?? empty : empty);
     const [uploading, setUploading] = useState(false);
     const [uploadNotice, setUploadNotice] = useState("");
-    const [style, setStyle] = useState("");
-    const [substyle, setSubstyle] = useState("");
+    const [style, setStyle] = useState(initial?.style ?? "");
+    const [substyle, setSubstyle] = useState(initial?.substyle ?? "");
     const preview = useRef<HTMLDialogElement>(null);
-    const [caption, setCaption] = useState("");
-    const [country, setCountry] = useState("");
+    const [caption, setCaption] = useState(initial?.caption ?? "");
+    const [country, setCountry] = useState(initial?.country ?? "");
     const [posting, setPosting] = useState(false);
-    const [postError, setPostError] = useState("");
+    const [postError, setPostError] = useState(initial?.publication
+        ? "The previous submission was unconfirmed. Retry unchanged to avoid posting twice." : "");
+    const [saveFailed, setSaveFailed] = useState(false);
     const publishArea = useRef<HTMLDivElement>(null);
     const busy = useRef(false);
     const active = useRef(true);
-    const lastAttempt = useRef<{ fingerprint: string; id: string; createdAt: string } | null>(null);
+    const selectedStyle = STYLES.find(name => name.toLowerCase() === style.trim().toLowerCase());
+    const uploaded = photos.flatMap(photo => photo.uploaded ? [photo.uploaded] : []);
+    const content = {
+        userId: user.id,
+        countryName: COUNTRIES.find(c => c.code === country)?.name || "Everywhere",
+        images: uploaded.map(image => image.url),
+        imagePaths: uploaded.map(image => image.path),
+        style: selectedStyle,
+        substyle: substyle || undefined,
+        descriptions: photos.map(photo => photo.description?.trim() || ""),
+        caption,
+        credits: hasCredits(credits) ? credits : undefined,
+    };
+    const fingerprint = JSON.stringify(content);
+    const lastAttempt = useRef(initial?.publication ? { fingerprint, ...initial.publication } : null);
+    const draft = useMemo(() => ({ photos, style, substyle, caption, country, credits }),
+        [photos, style, substyle, caption, country, credits]);
+
+    useEffect(() => {
+        // Never include a file, signed PUT URL or serialized fingerprint.
+        const retry = lastAttempt.current;
+        const publication = retry?.fingerprint === fingerprint
+            ? { id: retry.id, createdAt: retry.createdAt } : undefined;
+        const saved = saveDraft(user.id, { ...draft, publication });
+        queueMicrotask(() => { if (active.current) setSaveFailed(!saved); });
+    }, [draft, fingerprint, user.id]);
 
     useEffect(() => {
         active.current = true;
         return () => { active.current = false; };
+    }, []);
+
+    useEffect(() => {
+        // iOS and Android may leave the layout viewport unchanged as the
+        // keyboard covers it. Avoid moving the action bar on focus alone.
+        const viewport = window.visualViewport;
+        const area = publishArea.current;
+        if (!viewport || !area) return;
+        const adjust = () => area.toggleAttribute('data-obscured', window.innerHeight - viewport.height > 110);
+        adjust();
+        viewport.addEventListener('resize', adjust);
+        return () => viewport.removeEventListener('resize', adjust);
     }, []);
 
     useEffect(() => {
@@ -327,8 +390,6 @@ function PostForm({ user }: { user: AppUser }) {
         publishArea.current?.querySelector<HTMLButtonElement>('button[type="submit"]')?.focus({ preventScroll: true });
     }, [postError]);
 
-    const selectedStyle = STYLES.find(name => name.toLowerCase() === style.trim().toLowerCase());
-    const uploaded = photos.flatMap(photo => photo.uploaded ? [photo.uploaded] : []);
     const ready = !!selectedStyle && uploaded.length > 0 && uploaded.length === photos.length;
     const remaining = maxPhotos - photos.length;
     const substyles = selectedStyle ? getSubstylesForStyle(selectedStyle) : [];
@@ -355,7 +416,7 @@ function PostForm({ user }: { user: AppUser }) {
         setPostError("");
         try {
             for (const photo of batch) {
-                if (!active.current) return;
+                if (!active.current || !photo.file) return;
                 const update = (result: Photo) => {
                     setPhotos(current => current.map(item => item.id === photo.id ? result : item));
                 };
@@ -381,6 +442,14 @@ function PostForm({ user }: { user: AppUser }) {
         void upload(batch);
     }
 
+    function reattach(photo: Photo, event: ChangeEvent<HTMLInputElement>) {
+        const file = event.target.files?.[0];
+        if (busy.current || !file) return;
+        const replacement = { ...photo, file };
+        setPhotos(current => current.map(item => item.id === photo.id ? replacement : item));
+        void upload([replacement]);
+    }
+
     function removePhoto(id: string) {
         if (busy.current) return;
         setUploadNotice("");
@@ -398,25 +467,16 @@ function PostForm({ user }: { user: AppUser }) {
         setPostError("");
 
         try {
-            const content = {
-                userId: user.id,
-                countryName: COUNTRIES.find(c => c.code === country)?.name || "Everywhere",
-                images: uploaded.map(image => image.url),
-                imagePaths: uploaded.map(image => image.path),
-                style: selectedStyle,
-                substyle: substyle || undefined,
-                descriptions: photos.map(photo => photo.description?.trim() || ""),
-                caption,
-                credits:hasCredits(credits)?credits:undefined,
-            };
             // A lost response can follow a successful write. Reuse its ID whenever the same content is retried.
-            const fingerprint = JSON.stringify(content);
             if (lastAttempt.current?.fingerprint !== fingerprint) {
                 lastAttempt.current = { fingerprint, id: crypto.randomUUID(), createdAt: new Date().toISOString() };
             }
             const { id, createdAt } = lastAttempt.current;
+            // Checkpoint the key synchronously before the request can leave the page.
+            setSaveFailed(!saveDraft(user.id, { ...draft, publication: { id, createdAt } }));
             const newId = await demoStore.savePost({
                 ...content,
+                style: selectedStyle,
                 id,
                 createdAt,
                 username: user.username,
@@ -424,6 +484,7 @@ function PostForm({ user }: { user: AppUser }) {
             });
             if (!newId) throw Error('Missing post ID');
             // A committed publication must not strand the author in a pending client transition.
+            if (loadDraft(user.id)?.publication?.id === id) discardDraft();
             if (active.current) window.location.replace('/post/'+encodeURIComponent(newId));
         } catch (err) {
             setPostError(err instanceof Error && err.message==='credits' ?
@@ -436,6 +497,7 @@ function PostForm({ user }: { user: AppUser }) {
     return (
         <main className={styles.container}>
             <h1 className={styles.title}>Share a look</h1>
+            {saveFailed && <p className={styles.error} role="alert">Draft recovery is unavailable. Keep this tab open while posting.</p>}
             <form className={styles.form} onSubmit={handleSubmit}>
                 <fieldset className={styles.photos} disabled={posting || uploading}>
                     <legend className={styles.label}>Photos <span className={styles.muted}>{photos.length} of {maxPhotos}</span></legend>
@@ -450,18 +512,25 @@ function PostForm({ user }: { user: AppUser }) {
                                         alt={`Photo ${index + 1}`} style={{ objectFit: 'cover' }} />}
                                     <span>{index === 0 ? '1 · Cover' : index + 1}</span>
                                 </div>
-                                <span className={styles.filename} title={photo.file.name}>{photo.file.name}</span>
+                                {photo.file && <span className={styles.filename} title={photo.file.name}>{photo.file.name}</span>}
                                 {photo.error ? (
                                     <>
                                         <p className={styles.error} role="alert">{photo.error}</p>
-                                        {!photoError(photo.file) && (
+                                        {photo.file && !photoError(photo.file) && (
                                             <button className={styles.inlineButton} type="button"
                                                 aria-label={`Retry photo ${index + 1}`} onClick={() => void upload([photo])}>
                                                 Retry
                                             </button>
                                         )}
                                     </>
-                                ) : !photo.uploaded && <span className={styles.helperText}>Uploading…</span>}
+                                ) : !photo.uploaded && (photo.file
+                                    ? <span className={styles.helperText}>Uploading…</span>
+                                    : <label className={styles.reattach}>
+                                        Choose again
+                                        <input type="file" accept={photoTypes.join(',')} className={styles.fileInput}
+                                            aria-label={`Choose photo ${index + 1} again`}
+                                            onChange={event => reattach(photo, event)} />
+                                    </label>)}
                                 {photos.length > 1 && <div className={styles.order}>
                                     {index > 0 && <button type="button" aria-label={`Move photo ${index + 1} earlier`}
                                         onClick={() => move(index, -1)}>←</button>}
@@ -546,10 +615,12 @@ function PostForm({ user }: { user: AppUser }) {
                     </select>
                 </div>
 
-                <div ref={publishArea}>
+                {(photos.length > 0 || caption || style || country) && !saveFailed &&
+                    <p className={styles.helperText}>Draft kept in this tab for up to 12 hours. Unfinished uploads need to be selected again.</p>}
+                <div ref={publishArea} className={styles.actions}>
+                    {postError && <p role="alert" className={styles.error}>{postError}</p>}
                     <button className={styles.review} type="button" disabled={!ready || uploading || posting}
                         onClick={() => preview.current?.showModal()}>Preview look</button>
-                    {postError && <p role="alert" className={styles.error}>{postError}</p>}
                     <button className={styles.submitButton} type="submit" disabled={!ready || uploading || posting}>
                         {posting ? 'Posting…' : uploading ? 'Uploading…' : postError ? 'Retry post' : 'Post'}
                     </button>
