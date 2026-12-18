@@ -22,9 +22,10 @@
 .tab {
   padding: 12px 9px;
   min-height: 44px;
+  min-width: 44px;
   background: none;
   border: none;
-  font-size: 16px;
+  font-size: 1rem;
   font-weight: 600;
   cursor: pointer;
   color: var(--text-secondary);
@@ -47,6 +48,7 @@
 
 .filterRow {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   width: 100%;
 }
@@ -95,16 +97,18 @@
 /* Feed Grid */
 .feedGrid {
   flex: 1;
+  min-width: 0;
   padding: 0 14px 24px;
   display: grid;
   width: 100%;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, max(8rem, 46%)), 1fr));
   gap: 18px 10px;
   align-content: start;
 }
 
 .emptyState {
   grid-column: 1 / -1;
+  overflow-wrap: anywhere;
   text-align: center;
   width: min(100%, 390px);
   margin: 0 auto;
@@ -114,7 +118,7 @@
 
 .emptyState h2 {
   margin: 0 auto 12px;
-  font-size: clamp(30px, 9vw, 38px);
+  font-size: clamp(1.875rem, 9vw, 2.375rem);
   line-height: 1.1;
   letter-spacing: -0.035em;
   color: var(--text-primary);
@@ -123,7 +127,7 @@
 
 .emptyState p {
   margin-bottom: 24px;
-  font-size: 16px;
+  font-size: 1rem;
   text-wrap: balance;
 }
 
@@ -138,7 +142,7 @@
   color: var(--action-ink);
   border: none;
   border-radius: 9px;
-  font-size: 16px;
+  font-size: 1rem;
   font-weight: 650;
   cursor: pointer;
   text-decoration: none;
@@ -146,7 +150,7 @@
 
 .emptyState .browse {
   color: var(--primary-pink);
-  font-size: 14px;
+  font-size: .875rem;
   background: transparent;
   margin-top: 4px;
 }
@@ -175,11 +179,13 @@
 
 
 .eyebrow, .masthead span {
-  font-size: 11px;
+  font-size: .6875rem;
   letter-spacing: .12em;
   text-transform: uppercase;
   font-weight: 750;
   margin-left: auto;
+  text-align: right;
+  overflow-wrap: anywhere;
   color: var(--text-secondary);
 }
 .tab:focus-visible { outline-offset: -4px; }
