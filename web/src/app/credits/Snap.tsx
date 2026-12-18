@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import Image from 'next/image';
+import { profilePath } from '../paths';
 import type { PostData } from '../types';
 import Gallery from '../post/Gallery';
 import { ChevronRightIcon, ArrowLeftIcon } from '../components/Icons';
@@ -130,7 +131,7 @@ function LookDialog({data,post,active,setActive,close,interruption,retry,openerI
             <div className={s.catalogue}>
                 <header className={s.bookTop}>
                     <div><h2 className={s.lookTitle} id="outfit-title">What I wore</h2>
-                        <p className={s.bookNotes}>@{post.username}{pieces.length>0 && ' · '+pieces.length+(pieces.length===1?' piece':' pieces')}</p></div>
+                        <p className={s.bookNotes}><a href={profilePath(post.username)}>@{post.username}</a>{pieces.length>0 && ' · '+pieces.length+(pieces.length===1?' piece':' pieces')}</p></div>
                     <button ref={closeButton} type="button" className={s.closeBook} aria-label="Close outfit" onClick={close}>×</button>
                 </header>
                 <div className={s.bookPages} ref={pages}>

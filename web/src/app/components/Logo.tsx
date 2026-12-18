@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import NavigationLink from './NavigationLink';
 
 interface LogoProps {
     variant?: 'full' | 'icon';
@@ -28,5 +28,5 @@ export default function Logo({ variant = 'full', size = 32, clickable = true, co
         </span>
     );
 
-    return clickable ? <Link href="/" aria-label="Fashigram home">{content}</Link> : content;
+    return clickable ? <NavigationLink href="/" aria-label="Fashigram home">{content}</NavigationLink> : content;
 }

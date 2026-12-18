@@ -7,5 +7,5 @@ export default async function PostDetailPage({
 }) {
     const { id } = await params;
 
-    return <PostDetailClient id={id} />;
+    return <PostDetailClient key={id} id={id} />;
 }

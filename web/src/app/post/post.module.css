@@ -38,8 +38,13 @@
     border-radius: 50%;
     background: var(--background-secondary);
     margin-right: 12px;
-    object-fit: cover;
+    overflow: hidden;
 }
+
+.avatar img { object-fit: cover; }
+.avatar:hover { box-shadow: 0 0 0 2px var(--primary-pink); }
+.caption a { font-weight: 700; margin-right: 8px; }
+.username:hover, .caption a:hover { color: var(--primary-pink); text-decoration: underline; }
 
 .userInfo {
     min-width: 0;

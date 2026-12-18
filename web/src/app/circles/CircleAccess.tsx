@@ -1,6 +1,6 @@
 "use client";
 
-import Link from 'next/link';
+import NavigationLink from '../components/NavigationLink';
 import { Fragment, type ReactNode } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import styles from './circles.module.css';
@@ -12,9 +12,10 @@ export default function CircleAccess({ children }: { children: (userId: string) 
         return (
             <div className={styles.notice}>
                 <p>{user ? 'Choose a username to join a circle.' : 'Sign in to create a circle or see your invitations.'}</p>
-                <Link href={user ? '/auth/setup' : '/auth/login'} className={styles.primary}>
-                    {user ? 'Choose username' : 'Sign in'}
-                </Link>
+                {user ? <NavigationLink href="/auth/setup" className={styles.primary}>Choose username</NavigationLink> :
+                    <form method="post" action="/auth/connect">
+                        <button type="submit" className={styles.primary}>Sign in</button>
+                    </form>}
             </div>
         );
     }

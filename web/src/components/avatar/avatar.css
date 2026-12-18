@@ -15,14 +15,57 @@
 .avatar-panel main:not(.fashigram-profile) img { border-radius:50%;margin-bottom:16px }
 .avatar-panel :focus-visible { outline:3px solid #a94b81;outline-offset:3px }
 
-.avatar-panel .appearance { display:grid;grid-template-columns:1fr 46%;border:1px solid #e9d2d9;align-items:center;margin:20px 0;min-height:240px;overflow:hidden;isolation:isolate;position:relative;border-radius:18px;background:radial-gradient(ellipse at 76% 48%,#fffef9 0%,#f7e8e9 64%,#f4dde4); }
-.avatar-panel .profile-doll { position:relative;display:grid;place-items:center;min-width:0;height:clamp(235px,36svh,320px) }
+.avatar-panel.owner-panel {
+  width:100%; margin:20px 0 6px; border:1px solid var(--border-light); overflow:hidden;
+  background:var(--card-bg); color:var(--text-primary); --pink:var(--primary-pink); --muted:var(--text-secondary);
+}
+.owner-panel .appearance {
+  display:grid;grid-template-columns:minmax(0,1fr) 46%;align-items:center;
+  background:linear-gradient(120deg,var(--card-bg),var(--accent-soft));padding:20px;
+}
+.owner-panel .avatar-stage {
+  position:relative;isolation:isolate;overflow:hidden;border-radius:100% 100% 16px 16px / 80% 80% 16px 16px;
+  background:var(--scene);box-shadow:inset 0 0 0 1px #ac41641c;
+}
+.avatar-stage::before {
+  content:''; position:absolute;inset:9px;border-radius:inherit;border:1px solid #fffc;
+  background:radial-gradient(ellipse 25% 2.6% at 50% 94%,#69284336,transparent);
+}
+.avatar-stage::after {
+  content:'✦';position:absolute;top:31%;right:15%;color:white;font-size:1.6rem;
+  text-shadow:-.8em -.7em 0 #ffffff80;line-height:1;
+}
+.avatar-panel .profile-doll { position:relative;min-width:0;height:clamp(270px,39svh,352px) }
 .avatar-panel .profile-doll .definitions { position:absolute;width:0;height:0;overflow:hidden }
-.avatar-panel .profile-doll>svg:not(.definitions) { position:absolute;width:115%;height:95%;right:-3% }
-.avatar-panel .profile-copy { padding:20px 0 20px 18px;overflow-wrap:anywhere;min-width:0 }
-.avatar-panel .profile-copy small { color:#90344e;letter-spacing:.1em;font-size:.69rem;font-weight:700;text-transform:uppercase }
-.avatar-panel .profile-copy h2 { font:400 clamp(1.7rem,6vw,2.2rem)/1.08 Georgia,serif;margin:10px 0 }
-.avatar-panel .profile-copy p { margin:0;line-height:1.45;font-size:.87rem }
+.avatar-panel .profile-doll>svg:not(.definitions) { position:absolute;width:128%;height:94%;left:-14%;top:3% }
+.owner-panel .profile-copy { padding:clamp(14px,3vw,32px);min-width:0 }
+.owner-panel .profile-copy small { color:var(--pink);letter-spacing:.12em;font-size:.72rem;font-weight:750;text-transform:uppercase }
+.owner-panel .profile-copy h2 { font-size:clamp(2rem,5vw,2.9rem);line-height:1.06;letter-spacing:-.045em;margin:8px 0 12px }
+.owner-panel .profile-copy p { margin:0;line-height:1.45;font-size:.98rem;max-width:28ch }
+.owner-panel .profile-copy form { margin:24px 0 0;width:fit-content;max-width:100% }
+.owner-panel .profile-copy button {
+  font-family:inherit;font-weight:650;gap:9px;border-radius:99px;background:var(--action-bg);color:var(--action-ink);
+}
+.owner-panel .profile-copy button:hover { background:var(--primary-pink-hover) }
+.owner-panel .profile-copy svg { width:20px;height:20px;flex:none }
+.avatar-panel.owner-panel .sharing { border:0;border-top:1px solid var(--border-light);margin:0;padding:4px clamp(16px,4vw,32px) }
+.owner-panel .sharing summary { display:flex;gap:6px 14px;align-items:center;flex-wrap:wrap;min-height:54px }
+.owner-panel .sharing summary::-webkit-details-marker { display:none }
+.owner-panel .sharing summary span { margin-left:auto;font-size:.86rem }
+.owner-panel .sharing summary::after { content:'';width:8px;height:8px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);margin:0 4px 4px 0 }
+.owner-panel .sharing[open] summary::after { transform:rotate(225deg);margin-bottom:-4px }
+.owner-panel .sharing button:not(.text) { background:var(--action-bg);color:var(--action-ink) }
+@media(max-width:560px) {
+  .owner-panel .appearance { display:flex;flex-direction:column-reverse;padding:14px }
+  .owner-panel .avatar-stage { width:min(100%,320px) }
+  .owner-panel .profile-doll { height:clamp(238px,34svh,300px) }
+  .owner-panel .profile-copy { text-align:center;padding:14px 4px 6px;width:100% }
+  .owner-panel .profile-copy h2 { margin:4px 0;font-size:1.75rem }
+  .owner-panel .profile-copy p { margin-inline:auto;font-size:.9rem;max-width:none }
+  .owner-panel .profile-copy form { margin:16px auto 0;width:100% }
+  .owner-panel .sharing summary { column-gap:8px }
+  .owner-panel .sharing summary span { font-size:.78rem }
+}
 .avatar-panel .action { margin-bottom:10px }
 
 .avatar-panel .sharing { margin:0 0 18px;border-block:1px solid #ede0e6;padding:4px 0 }
@@ -74,8 +117,6 @@
 .avatar-panel .profile-avatar .runway { height:clamp(300px,59svh,580px) }
 .avatar-panel .profile-avatar .viewer-info h2 { margin:0 0 12px;font:600 1.9rem/1.12 Georgia,serif }
 .avatar-panel .profile-avatar [data-audience=portrait] .runway { height:clamp(245px,50svh,440px) }
-.avatar-panel .profile-avatar .appearance { margin-top:6px }
-.avatar-panel .profile-avatar form { margin:12px 0 0 }
 @media(max-width:630px) {
   .avatar-panel .fashigram-profile { width:calc(100% - 16px) }
   .avatar-panel .profile-avatar { padding-inline:12px }
@@ -107,7 +148,3 @@
 .avatar-panel .profile-avatar { padding: 6px 14px; }
 .avatar-panel .profile-avatar > summary, .avatar-panel .sharing > summary { padding: 10px 0; min-height: 46px; font-weight: 700; }
 .avatar-panel .profile-avatar > summary span { color: var(--pink); font-weight: 600; font-size: 13px; margin-inline-start: 8px; }
-.avatar-panel .profile-avatar .appearance { min-height: 168px; margin: 4px 0 12px; }
-.avatar-panel .profile-avatar .profile-doll { height: 175px; }
-.avatar-panel .profile-avatar form { margin: 10px 0; }
-.avatar-panel .profile-avatar .sharing summary span { float: none; display: inline-block; margin-left: 6px; font-size: 13px; }

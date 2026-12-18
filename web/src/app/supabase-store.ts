@@ -278,6 +278,14 @@ export class SupabaseStore {
         return !error && data?.length === 1 && data[0].id === circleId;
     }
 
+    async deleteCircle(circleId: string, ownerId: string): Promise<boolean> {
+        const { data, error } = await supabase.from('circles')
+            .delete()
+            .match({ id: circleId, owner_user_id: ownerId })
+            .select('id');
+        return !error && data?.length === 1 && data[0].id === circleId;
+    }
+
     async getCircleMembers(circleId: string, status: 'ACTIVE' | 'INVITED' = 'ACTIVE'): Promise<CircleMember[]> {
         const { data, error } = await supabase
             .from('circle_members')

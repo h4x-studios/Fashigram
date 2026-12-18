@@ -5,6 +5,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { MenuIcon, ArrowLeftIcon, SearchIcon } from './Icons';
 import Logo from './Logo';
 import Sidebar from './Sidebar';
+import { isPostPath } from '../paths';
 import styles from './GlobalHeader.module.css';
 
 function MenuButton() {
@@ -50,6 +51,7 @@ export default function GlobalHeader() {
 
     function goBack() {
         if (trail.current.length > 1 && window.history.length > 1) router.back();
+        else if (isPostPath(pathname)) window.location.replace('/');
         else router.replace('/');
     }
 

@@ -34,10 +34,11 @@ export default function CreateCircleModal({ isOpen, onClose, onCreated }: Create
 
 interface CreateCircleFormProps {
     userId: string;
-    onCreated: (id: string) => void;
+    onCreated: (id: string, name: string) => void;
+    submitLabel?: string;
 }
 
-export function CreateCircleForm({ userId, onCreated }: CreateCircleFormProps) {
+export function CreateCircleForm({ userId, onCreated, submitLabel = 'Create circle' }: CreateCircleFormProps) {
     const [name, setName] = useState('');
     const [description, setDescription] = useState('');
     const [createdId, setCreatedId] = useState<string>();
@@ -54,10 +55,10 @@ export function CreateCircleForm({ userId, onCreated }: CreateCircleFormProps) {
         try {
             if (createdId) {
                 await demoStore.addCircleOwner(createdId, userId);
-                onCreated(createdId);
+                onCreated(createdId, name.trim());
             } else {
                 const circle = await demoStore.createCircle(name.trim(), description.trim(), userId);
-                onCreated(circle.id);
+                onCreated(circle.id, circle.name);
             }
         } catch (failure) {
             if (failure instanceof CircleSetupError) {
@@ -86,7 +87,7 @@ export function CreateCircleForm({ userId, onCreated }: CreateCircleFormProps) {
             {error && <p role="alert" className={styles.error}>{error}</p>}
             <button className={styles.primary} disabled={!name.trim() || busy}>
                 <CircleIcon size={22} withPlus />
-                {createdId ? busy ? 'Joining…' : 'Retry joining' : busy ? 'Creating…' : 'Create circle'}
+                {createdId ? busy ? 'Joining…' : 'Retry joining' : busy ? 'Creating…' : submitLabel}
             </button>
         </form>
     );

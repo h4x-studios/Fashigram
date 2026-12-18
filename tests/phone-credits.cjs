@@ -81,14 +81,14 @@ async function run(){
     creditStatus=503;
     await refresh();
     await dialog.getByRole('button',{name:'Retry credits'}).waitFor();
-    assert.equal(await dialog.getByRole('link').count(),0);
+    assert.deepEqual(await dialog.getByRole('link').evaluateAll(links=>links.map(link=>link.getAttribute('href'))),['/profile/mika']);
     assert.equal(await page.locator('[href^="/go/"],img[src^="/go/"]').count(),0);
     assert.equal(await page.getByText('Piece 1',{exact:true}).count(),0);
     assert.equal(await heading(2).count(),0);
     creditStatus=200;
     await button('Retry credits').click();
     await heading(2).waitFor();
-    assert.equal(await dialog.getByRole('link').getAttribute('href'),'/go/piece/'+pieces[1].ref);
+    assert.equal(await dialog.getByRole('link',{name:'View item in Coordex'}).getAttribute('href'),'/go/piece/'+pieces[1].ref);
     await button('Close outfit').click();
     await page.waitForFunction(()=>document.activeElement?.getAttribute('aria-label')==='1. Piece 1');
 

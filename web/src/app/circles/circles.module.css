@@ -196,12 +196,17 @@ a.row:hover h3 {
     line-height: 1.4;
 }
 
-.grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 14px;
+.feed { width: min(100%, 510px); min-width: 0; margin-inline: auto; }
+.look { padding-bottom: 22px; }
+.look + .look { padding-top: 16px; border-top: 1px solid var(--border-light); }
+.look p { margin: 10px 2px 0; line-height: 1.5; white-space: pre-wrap; }
+.author { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; margin-bottom: 9px; font-weight: 700; }
+.author img, .author span { border-radius: 50%; width: 40px; height: 40px; flex: none; object-fit: cover; }
+.author span { display: grid; place-items: center; color: var(--primary-pink); background: var(--accent-soft); }
+.author:hover, .invite a { color: var(--primary-pink); text-decoration: underline; }
+.photo { position: relative; display: block; aspect-ratio: 4 / 5; overflow: hidden; border-radius: 14px; background: var(--background-secondary); }
+.photoCount {
+    position: absolute; right: 10px; bottom: 10px; display: flex; align-items: center; gap: 5px;
+    padding: 5px 9px; border-radius: 7px; background: #17141cd9; color: white; font-size: .85rem;
 }
-
-@media (min-width: 640px) {
-    .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-}
+.photo svg { width: 16px; height: 16px; }

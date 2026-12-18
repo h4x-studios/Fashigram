@@ -1,9 +1,8 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
-import { useRouter } from "next/navigation";
+import NavigationLink from "../components/NavigationLink";
 import styles from "./post.module.css";
-import Link from "next/link";
 import { demoStore, PostData, StyleVote } from "../demo-store";
 import StyleChip from "./StyleChip";
 import StyleSuggestionModal from "./StyleSuggestionModal";
@@ -15,11 +14,11 @@ import Gallery from "./Gallery";
 import { TrashIcon, PinIcon, ChevronRightIcon } from "../components/Icons";
 import ChooseCircleModal from "../components/ChooseCircleModal";
 import CircleIcon from "../components/CircleIcon";
+import { postPath, profilePath } from "../paths";
 
 const MAX_SUGGESTIONS = 2;
 
-export default function PostDetailView({ id }: { id: string }) {
-    const router = useRouter();
+export default function PostDetailView({ id, username }: { id: string; username?: string }) {
     const { user } = useAuth();
     const [post, setPost] = useState<PostData | null>(null);
     const [votes, setVotes] = useState<StyleVote[] | null>(null);
@@ -36,11 +35,16 @@ export default function PostDetailView({ id }: { id: string }) {
         let active = true;
         demoStore.getPost(id).then(storedPost => {
             if (!active) return;
+            // Old bookmarks and stale handles resolve to the actual author of this post.
+            if (storedPost && username !== storedPost.username) {
+                window.location.replace(postPath(storedPost) + window.location.search + window.location.hash);
+                return;
+            }
             setPost(storedPost);
             setPostUnavailable(!storedPost);
         }).catch(() => { if (active) setPostUnavailable(true); });
         return () => { active = false; };
-    }, [id]);
+    }, [id, username]);
 
     useEffect(() => {
         let active = true;
@@ -94,7 +98,7 @@ export default function PostDetailView({ id }: { id: string }) {
         if (window.confirm("Are you sure you want to permanently delete this post?")) {
             const success = await demoStore.deletePost(id);
             if (success) {
-                router.push('/');
+                window.location.replace('/');
             } else {
                 setError("Failed to delete post");
             }
@@ -104,7 +108,7 @@ export default function PostDetailView({ id }: { id: string }) {
     if (postUnavailable) return (
         <div role="alert" className={styles.message}>
             <p>This post is unavailable.</p>
-            <Link href="/">Return Home</Link>
+            <NavigationLink href="/">Return Home</NavigationLink>
         </div>
     );
     if (!post || post.id !== id) return <p role="status" className={styles.message}>Loading look…</p>;
@@ -122,15 +126,15 @@ export default function PostDetailView({ id }: { id: string }) {
             <div className={styles.container}>
                 {/* User Info */}
                 <section className={styles.userSection}>
-                    {post.avatarUrl ? (
-                        <Image unoptimized width={42} height={42} src={post.avatarUrl} alt="" className={styles.avatar} />
-                    ) : (
-                        <span className={styles.avatar} aria-hidden="true">{post.username.slice(0, 1).toUpperCase()}</span>
-                    )}
+                    {/* Use native navigation here. A production client transition can stall on a loaded look. */}
+                    <a href={profilePath(post.username)} className={styles.avatar} aria-label={`View @${post.username}’s profile`}>
+                        {post.avatarUrl ? <Image unoptimized width={48} height={48} src={post.avatarUrl} alt="" />
+                            : post.username.slice(0, 1).toUpperCase()}
+                    </a>
                     <div className={styles.userInfo}>
-                        <Link href={`/profile/${encodeURIComponent(post.username)}`} className={styles.username}>
+                        <a href={profilePath(post.username)} className={styles.username}>
                             {post.username}
-                        </Link>
+                        </a>
                         <span className={styles.byline}>{new Date(post.createdAt).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}</span>
                     </div>
 
@@ -202,7 +206,7 @@ export default function PostDetailView({ id }: { id: string }) {
                     {/* Caption */}
                     {post.caption && (
                         <div className={styles.caption}>
-                            <span style={{ fontWeight: 700, marginRight: 8 }}>{post.username}</span>
+                            <a href={profilePath(post.username)} aria-label={`View profile of @${post.username}`}>{post.username}</a>
                             {post.caption}
                         </div>
                     )}
@@ -210,7 +214,7 @@ export default function PostDetailView({ id }: { id: string }) {
                     <div className={styles.location}>
                         <span><PinIcon /> {post.countryName || "Everywhere"}</span>
                         {post.substyle && <span>{post.substyle}</span>}
-                        <Link href={`/style/${encodeURIComponent(post.style)}`}>Explore {post.style} <ChevronRightIcon /></Link>
+                        <a href={`/style/${encodeURIComponent(post.style)}`}>Explore {post.style} <ChevronRightIcon /></a>
                     </div>
                 </section>
 

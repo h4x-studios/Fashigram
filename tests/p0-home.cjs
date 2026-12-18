@@ -71,7 +71,8 @@ async function run() {
     for (const [width,height] of [[320,690],[768,1024],[1440,940],[390,844]]) {
       await page.setViewportSize({width,height});
       await layout();
-      for (const name of ['Home','Create','Circles','Profile']) assert.ok(await link(name).isVisible());
+      for (const name of ['Home','Create','Circles']) assert.ok(await link(name).isVisible());
+      assert.ok(await btn('Profile').isVisible() || await link('Profile').isVisible());
     }
     await shot('home');
     for (const colorScheme of ['light','dark']) {
@@ -135,14 +136,14 @@ async function run() {
     assert.ok(await btn('Lolita').isVisible());
     mode='ready';
     await btn('Try again').click();
-    await page.locator('main a[href^="/post/"]').first().waitFor();
-    assert.equal(await page.locator('main a[href^="/post/"]').count(),1);
+    await page.locator('main [data-feed-post]').first().waitFor();
+    assert.equal(await page.locator('main [data-feed-post]').count(),1);
     await btn('Everywhere').click();
     await btn('France').click();
     await wait('No matching looks');
     await shot('filtered');
     await btn('Clear Filters').click();
-    const tiles=page.locator('main a[href^="/post/"]');
+    const tiles=page.locator('main [data-feed-post]');
     assert.equal(await tiles.count(),2);
     assert.match(await tiles.first().innerText(),/Lolita/i);
     rankingFailed=true;

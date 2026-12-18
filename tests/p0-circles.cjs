@@ -26,6 +26,8 @@ async function test() {
     let spotlight = null;
     let createCount = 0, ownerJoinCount = 0, acceptCount = 0, addCount = 0, deleteCount = 0;
     let spotlightReads = 0;
+    let removed = 0;
+    let secondLook = false;
 
     async function fixture(route, url) {
       const request = route.request();
@@ -52,7 +54,16 @@ async function test() {
           eq('id', circle.id);
           eq('owner_user_id', account);
           assert.equal(account, circle.owner_user_id);
+          circle.name = body.name;
           circle.description = body.description;
+          return reply([{ id: circle.id }]);
+        case 'DELETE /api/data/circles':
+          eq('id', circle.id);
+          eq('owner_user_id', account);
+          assert.equal(account, circle.owner_user_id);
+          if (++removed === 1) return reply([]);
+          memberships.clear();
+          spotlight = null;
           return reply([{ id: circle.id }]);
         case 'GET /api/data/users':
           eq('username', 'member');
@@ -97,13 +108,15 @@ async function test() {
           eq('post_id', post.id);
           return reply([]);
         case 'GET /api/data/spotlight_entries':
-          assert.equal(member?.status, 'ACTIVE');
+          if (params.has('circle_id')) assert.equal(member?.status, 'ACTIVE');
           spotlightReads++;
           if (params.has('circle_id')) {
             eq('circle_id', circle.id);
             assert.equal(params.get('order'), 'added_at.desc');
             assert.match(params.get('select'), /posts:fg_posts.*user:fg_users.*post_images:fg_post_images/);
-            return reply(spotlight ? [{ posts: post }] : []);
+            const rows = spotlight ? [{ posts: post }] : [];
+            if (secondLook) rows.push({ posts: { ...post, id: 'older', declared_genre: 'Vintage' } });
+            return reply(rows);
           }
           eq('post_id', post.id);
           return reply(spotlight ? [spotlight] : []);
@@ -179,7 +192,7 @@ async function test() {
     };
 
     await go('/circles/street');
-    await shown(link('Sign in'));
+    await shown(button('Sign in'));
     await absent(heading('Spotlight'));
     account = 'other';
     await page.reload();
@@ -200,10 +213,13 @@ async function test() {
     await shown(heading('Spotlight'));
     assert.equal(createCount, 1);
     assert.equal(ownerJoinCount, 2);
-    await button('Edit description').click();
+    await button('Edit circle').click();
+    await page.getByLabel('Circle name').fill('Street style archive');
     await page.getByLabel('Description').fill('Tailored layers');
     await button('Save').click();
     await shown(page.getByText('Tailored layers'));
+    await shown(heading('Street style archive'));
+    assert.equal(circle.name, 'Street style archive');
     assert.equal(circle.description, 'Tailored layers');
     await page.getByText('Invite someone').click();
     await page.getByLabel('Fashigram username').fill('@Member');
@@ -217,7 +233,7 @@ async function test() {
     await go('/circles/street');
     await shown(button('Accept'));
     await absent(heading('Spotlight'));
-    await absent(button('Edit description'));
+    await absent(button('Edit circle'));
     await go('/circles');
     await shown(link('Pending invites 1'));
     await absent(heading(circle.name));
@@ -231,7 +247,7 @@ async function test() {
     await button('Accept').click();
     await shown(heading('Spotlight'));
     await shown(page.getByText('Member', { exact: true }));
-    await absent(button('Edit description'));
+    await absent(button('Edit circle'));
     await absent(button('Accept'));
     await page.reload();
     await shown(heading('Spotlight'));
@@ -256,13 +272,14 @@ async function test() {
     await dialog.waitFor({ state: 'hidden' });
     assert(await spotlightButton.evaluate(el => document.activeElement === el), 'Return focus to the post action');
     await go('/circles/street');
-    const tile = page.getByRole('link', { name: /@designer/ });
+    const tile = page.getByRole('link', { name: 'Open Gothic look by @designer' });
     await shown(tile);
     await page.reload();
     await shown(tile);
     await absent(page.getByRole('link', { name: /@member/ }));
     assert.equal(await tile.locator('img').getAttribute('src'), artwork('pink'));
-    assert.equal(await tile.getAttribute('href'), '/post/' + post.id);
+    assert.equal(await link('@designer').getAttribute('href'), '/profile/designer');
+    assert.equal(await tile.getAttribute('href'), '/designer/post/' + post.id);
     await tile.click();
 
     row = await showChooser();
@@ -291,6 +308,49 @@ async function test() {
     await go('/circles/street');
     await shown(page.getByText(/No looks in the Spotlight/));
     await absent(tile);
+
+    await button('Edit circle').click();
+    await button('Delete circle').click();
+    const confirm = page.getByRole('dialog', {name:'Delete circle?'});
+    await confirm.getByRole('button', {name:'Cancel'}).click();
+    assert.equal(removed, 0);
+    await button('Delete circle').click();
+    const remove = confirm.getByRole('button', {name:'Delete circle'});
+    await remove.click();
+    await shown(confirm.getByRole('alert'));
+    await remove.click();
+    await page.waitForURL(origin + '/circles');
+    await shown(page.getByText(/Create a circle and invite/));
+    assert.equal(removed, 2);
+
+    await openPost();
+    assert.equal(new URL(page.url()).pathname, '/designer/post/look');
+    await dialog.getByLabel('Circle name').fill(circle.name);
+    if (process.env.P0_SHOTS) await page.screenshot({path:require('node:path').join(process.env.P0_SHOTS,'first-circle.png')});
+    await dialog.getByRole('button', {name:'Create circle and add look'}).click();
+    await shown(dialog.getByText(/Added to Street style archive/));
+    assert.equal(await link('View circle').getAttribute('href'), '/circles/street');
+    await checkRow(dialog.getByRole('button', {name:/Street style/}), 'Remove', true);
+    assert.equal(createCount, 2);
+    assert.equal(spotlight.post_id, post.id);
+    assert.equal(spotlight.added_by_user_id, 'owner');
+    await button('Create a circle').click();
+    await shown(dialog.getByLabel('Circle name'));
+    await button('Back to circles').click();
+    await page.keyboard.press('Escape');
+    secondLook = true;
+    await go('/circles/street');
+    const older = link('Open Vintage look by @designer');
+    await shown(older);
+    for (const width of [320, 1280]) {
+      await page.setViewportSize({width,height:850});
+      const first = await tile.boundingBox(), next = await older.boundingBox();
+      assert.equal(first.x, next.x);
+      assert.ok(first.y + first.height < next.y);
+      await narrow();
+    }
+    if (process.env.P0_SHOTS) await page.screenshot({path:require('node:path').join(process.env.P0_SHOTS,'vertical-circle.png'),fullPage:true});
+    console.log('PASS confirmation, failed and successful deletion, inline create and add, canonical URL, vertical feed on mobile and desktop');
     assert.deepEqual(failures, []);
     console.log('Circles passed for guest, unrelated user, owner, invitee and member. Spotlight attribution, order, refresh, duplicate and failure checks passed.');
   } finally {

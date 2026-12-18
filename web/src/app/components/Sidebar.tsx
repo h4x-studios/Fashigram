@@ -73,9 +73,9 @@ export default function Sidebar({ onClose }: { onClose: () => void }) {
                             {busy ? 'Signing out…' : 'Log Out'}
                         </button>
                     ) : (
-                        <Link className={styles.menuItem} href="/auth/login" onClick={onClose}>
-                            <UserIcon /> Log In
-                        </Link>
+                        <form method="post" action="/auth/connect">
+                            <button className={styles.menuItem} type="submit"><UserIcon /> Log In</button>
+                        </form>
                     )}
                 </nav>
                 {error && <p className={styles.error} role="alert">Could not log out. Try again.</p>}

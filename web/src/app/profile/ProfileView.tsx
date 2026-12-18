@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { profilePath } from "../paths";
 import { Badge } from "@/components/avatar/Badge";
 import { ProfileAvatar } from '@/components/avatar/ProfileAvatar';
 import { useState, useEffect, useMemo } from "react";
@@ -10,7 +11,7 @@ import ProfilePostTile from "./ProfilePostTile";
 import FilterDropdown from "../feed/FilterDropdown";
 import { STYLES } from "../data/styles";
 import {
-    StarIcon
+    StarIcon, ChevronRightIcon
 } from "../components/Icons";
 
 interface ProfileViewProps {
@@ -66,13 +67,16 @@ export default function ProfileView({ user, posts, isOwner = false }: ProfileVie
 
             {/* User Details */}
             <section className={styles.userHeader}>
-                <div className={styles.identity}>
+                <a className={styles.identity} href={profilePath(user.username)}>
                     <Badge key={user.username} member={isOwner ? user.id : undefined} username={user.username} className={styles.avatar}>
-                        {user.avatarUrl ? <Image unoptimized width={72} height={72} src={user.avatarUrl} alt={user.username} className={styles.avatar} /> :
-                            <span className={styles.initial}>{user.username.slice(0,1).toUpperCase()}</span>}
+                        {user.avatarUrl ? <Image unoptimized width={80} height={80} src={user.avatarUrl} alt="" className={styles.avatar} /> :
+                            <span aria-hidden="true" className={styles.initial}>{user.username.slice(0,1).toUpperCase()}</span>}
                     </Badge>
-                    <h1 className={styles.username}>@{user.username}</h1>
-                </div>
+                    <div>
+                        <h1 className={styles.username}>@{user.username}</h1>
+                        {isOwner && <span className={styles.publicLink}>View public profile <ChevronRightIcon /></span>}
+                    </div>
+                </a>
                 {user.bio && <div className={styles.bio}>{user.bio}</div>}
             </section>
 

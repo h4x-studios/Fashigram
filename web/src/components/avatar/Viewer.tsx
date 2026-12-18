@@ -67,7 +67,7 @@ export function Sharing({member}:{member:string}){
   const url=viewerPath+saved?.ref;
   const changed=saved&&(choice!==saved.audience||listed!==saved.onProfile);
   return <details className="sharing">
-    <summary>{brand} sharing <span>{saved?(live?options[saved.audience]+(saved.onProfile?' · On profile':' · Link only'):'Hidden'):'…'}</span></summary>
+    <summary>Avatar visibility <span>{saved?(live?options[saved.audience]+(saved.onProfile?' · On profile':' · Link only'):'Hidden'):'…'}</span></summary>
     {saved&&<>
       <p>When sharing is on, anyone with the link can see your active avatar and future changes.
         Saved looks stay private. Choose visibility separately in each app.</p>

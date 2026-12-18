@@ -9,6 +9,7 @@ import { useAuth, type AppUser } from "../contexts/AuthContext";
 import Editor from '../credits/Editor';
 import { enabled, empty, hasCredits, remap } from '../credits/model';
 import Gallery from '../post/Gallery';
+import { postPath } from '../paths';
 import { CameraIcon } from "../components/Icons";
 import { STYLES, getSubstylesForStyle } from "../data/styles";
 import { useSupabaseUpload, photoError, photoTypes } from "@/hooks/useSupabaseUpload";
@@ -282,7 +283,9 @@ export default function CreatePost() {
                 <section className={styles.gate}>
                     <h1 className={styles.title}>Share a look</h1>
                     <p>Sign in before choosing photos. You’ll come back here to add up to three photos and choose a style.</p>
-                    <Link className={styles.submitButton} href="/auth/login?next=/create">Sign in to post</Link>
+                    <form method="post" action="/auth/connect?next=/create">
+                        <button type="submit" className={styles.submitButton}>Sign in to post</button>
+                    </form>
                     <Link className={styles.browse} href="/">Browse looks</Link>
                 </section>
             </main>
@@ -485,7 +488,7 @@ function Composer({ user, initial }: { user: AppUser; initial: Draft | null }) {
             if (!newId) throw Error('Missing post ID');
             // A committed publication must not strand the author in a pending client transition.
             if (loadDraft(user.id)?.publication?.id === id) discardDraft();
-            if (active.current) window.location.replace('/post/'+encodeURIComponent(newId));
+            if (active.current) window.location.replace(postPath({ id: newId, username: user.username }));
         } catch (err) {
             setPostError(err instanceof Error && err.message==='credits' ?
                 "Your wardrobe changed. Review What I wore before posting again." : "We couldn’t confirm your post. Your photos and details are still here. Try again.");

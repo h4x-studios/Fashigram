@@ -74,9 +74,14 @@ async function run() {
     assert.ok(await page.evaluate(() => window.scrollY > innerHeight));
     await picked.tap();
     await button('Suggest a style').waitFor();
+    const id = new URL(page.url()).pathname.split('/').pop();
+    const author = posts.find(post => post.id === id).user.username;
+    assert.equal(new URL(page.url()).pathname, '/' + author + '/post/' + id);
+    assert.equal(await page.locator('a[href="/profile/' + author + '"]').count(), 3);
     await button('Back').click();
     await page.waitForURL(url);
     await assertSelection();
+    assert.equal(await page.getByRole('link',{ name: '@' + author, exact:true }).getAttribute('href'), '/profile/' + author);
     await page.waitForFunction(() => document.activeElement?.hasAttribute('data-feed-post'));
     assert.ok(await picked.evaluate(el => document.activeElement === el));
     assert.ok(Math.abs(y - (await picked.boundingBox()).y) <= 2, 'restore anchor position');
@@ -84,6 +89,12 @@ async function run() {
     await assertSelection();
     await page.setViewportSize({width: 320, height: 568});
     await page.addStyleTag({content: 'html {font-size: 200% !important}'});
+    await page.waitForFunction(() => window.innerWidth === 320 && getComputedStyle(document.documentElement).fontSize === '32px');
+    await page.evaluate(() => document.fonts.ready);
+    await page.waitForFunction(() => {
+      const [first, second] = document.querySelectorAll('main [data-feed-post]');
+      return second && second.getBoundingClientRect().top > first.getBoundingClientRect().top;
+    });
     assert.ok((await tiles.nth(1).boundingBox()).y > (await tiles.first().boundingBox()).y);
     assert.ok((await button('Japan').boundingBox()).y > (await button('Punk').boundingBox()).y);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);

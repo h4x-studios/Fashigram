@@ -3,7 +3,10 @@
 import { useState, useEffect, type FormEvent } from 'react';
 import Link from 'next/link';
 import { demoStore, type PostData } from '../../demo-store';
-import PostTile from '../../feed/PostTile';
+import Image from 'next/image';
+import LookImage from '../../feed/LookImage';
+import { StackIcon } from '../../components/Icons';
+import { postPath, profilePath } from '../../paths';
 import CircleIcon from '../../components/CircleIcon';
 import CircleAccess from '../CircleAccess';
 import CircleCard, { type Membership } from '../CircleCard';
@@ -66,8 +69,8 @@ function CircleDetail({ circleId, userId }: { circleId: string; userId: string }
                     <InviteMember circleId={circleId} userId={userId} />
                     <h2 className={styles.sectionTitle}>Spotlight</h2>
                     {view.posts.length ? (
-                        <div className={styles.grid}>
-                            {view.posts.map(post => <PostTile key={post.id} post={post} />)}
+                        <div className={styles.feed}>
+                            {view.posts.map(post => <SpotlightPost key={post.id} post={post} />)}
                         </div>
                     ) : (
                         <div className={styles.notice}>
@@ -81,20 +84,38 @@ function CircleDetail({ circleId, userId }: { circleId: string; userId: string }
     );
 }
 
+function SpotlightPost({ post }: { post: PostData }) {
+    return <article className={styles.look}>
+        <Link className={styles.author} href={profilePath(post.username)}>
+            {post.avatarUrl ? <Image unoptimized src={post.avatarUrl} alt="" width={40} height={40} />
+                : <span aria-hidden="true">{post.username.slice(0, 1).toUpperCase()}</span>}
+            @{post.username}
+        </Link>
+        <Link href={postPath(post)} className={styles.photo} aria-label={`Open ${post.style} look by @${post.username}`}>
+            <LookImage src={post.images[0]} fit="contain" sizes="(min-width: 560px) 510px, 94vw"
+                alt={post.descriptions?.[0] || post.style} />
+            {post.images.length > 1 && <span className={styles.photoCount}><StackIcon /> {post.images.length}</span>}
+        </Link>
+        <p><strong>{post.style}</strong>{post.caption && ' · ' + post.caption}</p>
+    </article>;
+}
+
 function InviteMember({ circleId, userId }: { circleId: string; userId: string }) {
     const [username, setUsername] = useState('');
     const [sending, setSending] = useState(false);
     const [message, setMessage] = useState('');
+    const [invited, setInvited] = useState('');
     const handle = username.trim().replace(/^@/, '').toLowerCase();
     const submit = async (event: FormEvent) => {
         event.preventDefault();
         if (!handle || sending) return;
         setSending(true);
         setMessage('');
+        setInvited('');
         try {
             const sent = await demoStore.inviteToCircle(circleId, handle, userId);
             if (!sent) throw Error();
-            setMessage(`Invited @${handle}.`);
+            setInvited(handle);
             setUsername('');
         } catch {
             setMessage('Could not invite this person. Check the username or an existing invitation.');
@@ -110,12 +131,13 @@ function InviteMember({ circleId, userId }: { circleId: string; userId: string }
                 <label className={styles.field}>
                     Fashigram username
                     <input value={username} autoCapitalize="none" autoComplete="off" disabled={sending}
-                        onChange={e => { setUsername(e.target.value); setMessage(''); }} required />
+                        onChange={e => { setUsername(e.target.value); setMessage(''); setInvited(''); }} required />
                 </label>
                 <button className={styles.primary} disabled={sending || !handle}>
                     {sending ? 'Sending…' : 'Send invitation'}
                 </button>
-                <span role="status">{message}</span>
+                <span role="status">{invited
+                    ? <>Invited <Link href={profilePath(invited)}>@{invited}</Link>.</> : message}</span>
             </form>
         </details>
     );

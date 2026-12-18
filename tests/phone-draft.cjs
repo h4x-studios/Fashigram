@@ -49,6 +49,11 @@ async function run() {
         return attempts.length === 1 ? route.fulfill({ status:503 }) : route.fulfill({ json:{id:postId} });
       }
       if (path.endsWith('/credits')) return route.fulfill({ json: { pieces: [], coord: null } });
+      if (path === '/api/data/posts') return route.fulfill({ json: {
+        id: postId, user_id: member.id, user: {username: member.username},
+        created_at: new Date().toISOString(), declared_genre: 'Lolita',
+        post_images: [{url: origin + '/api/preview/3', order_index: 0}]
+      } });
       if (path.startsWith('/api/')) return route.fulfill({ json: [] });
       if (req.method() !== 'GET' || path.startsWith('/auth/')) return route.abort();
       return route.continue();
@@ -125,7 +130,8 @@ async function run() {
     await button('Retry post').waitFor();
     assert.equal(attempts.length,1);
     await button('Retry post').click();
-    await page.waitForURL(origin + '/post/' + postId);
+    await page.waitForURL(origin + '/' + member.username + '/post/' + postId);
+    await button('Add to Circle Spotlight').waitFor();
     assert.equal(attempts.length,2);
     assert.deepEqual(attempts[0],attempts[1]);
     if (creditsEnabled) assert.equal(attempts[1].credits.pieces[0].pins[0].photo,0);

@@ -17,7 +17,7 @@ const posts = ['Lolita','Goth','Decora','Minimalist','Cottagecore','Punk','Lolit
   caption:'A cherry ribbon and a little lace for a walk around the city.',
   post_images:Array.from({length:[3,1,2][i%3]},(_,j)=>({order_index:j,url:photo(((i===6?2:i===8?0:i)+j)%6),description:'Street look '+(i+j)}))
 }));
-const href = i=>'/post/'+posts[i].id;
+const href = i=>'/'+posts[i].user.username+'/post/'+posts[i].id;
 async function run() {
   const browser=await chromium.launch({executablePath:process.env.CHROME_TEST, headless:true});
   const mobile={width:390,height:844};
@@ -108,7 +108,7 @@ async function run() {
       if(p==='/api/posts'){posted=req.postDataJSON();return json({id:posts[0].id});}
       return json([]);
     });
-    const tiles=page.locator('main a[href^="/post/"]');
+    const tiles=page.locator('main a[href*="/post/"]');
     const first=async i=>{await tiles.first().waitFor();assert.equal(await tiles.first().getAttribute('href'),href(i));};
     await page.goto(base+'/',{waitUntil:'domcontentloaded'});
     await first(0);
@@ -125,7 +125,7 @@ async function run() {
     assert.ok(Math.abs(size.width-176)<=1 && Math.abs(size.height-220)<=1);
     if(out){
       // Same fixtures, with only the grid geometry from the P0 CSS applied for comparison.
-      const old=await page.addStyleTag({content:'main[aria-label="Looks"] {grid-template-columns:repeat(3,minmax(0,1fr));padding:12px;gap:12px} main a[href^="/post/"]>div{aspect-ratio:1}'});
+      const old=await page.addStyleTag({content:'main[aria-label="Looks"] {grid-template-columns:repeat(3,minmax(0,1fr));padding:12px;gap:12px} main a[href*="/post/"]>div{aspect-ratio:1}'});
       await shot('square-study');
       await old.evaluate(el=>el.remove());
     }
@@ -232,9 +232,27 @@ async function run() {
     await shot('votes');
     console.log('Gallery and voting passed');
     await page.setViewportSize(mobile);
-    await go('/profile/mika');
+    for (const index of [0,1,2]) {
+      await go(href(0));
+      const authorLinks = page.locator('a[href="/profile/mika"]');
+      await authorLinks.nth(index).click();
+      await page.waitForURL(base+'/profile/mika');
+      await page.getByRole('heading',{name:'@mika'}).waitFor();
+      await first(0);
+    }
+    console.log('Post avatar, username and caption navigation passed');
+    await page.setViewportSize({width:1320,height:930});
+    for (const [name, path] of [['Home','/'], ['Fashigram home','/'], ['Create','/create'], ['Circles','/circles'], ['Profile','/profile/you'], ['Back','/']]) {
+      await go(href(0));
+      await btn('Add to Circle Spotlight').waitFor();
+      await page.getByRole(name === 'Back' ? 'button' : 'link',{name,exact:true}).click();
+      await page.waitForURL(base+path);
+    }
+    await page.setViewportSize(mobile);
+    console.log('Post navigation and direct-entry Back passed');
+    await go('/profile/you');
     await page.getByText('Cherry look').waitFor();
-    await page.getByText('Fashigram sharing').click();
+    await page.getByText('Avatar visibility').click();
     await page.locator('[value="outfit"]').check();
     await btn('Save sharing').click();
     await page.getByText('Full body · Link only').waitFor();
@@ -245,6 +263,16 @@ async function run() {
     await page.reload();
     await page.getByText('Cherry look').waitFor();
     assert.equal(await page.locator('.appearance').count(),1);
+    await page.locator('.profile-doll').waitFor();
+    await page.waitForLoadState('networkidle');
+    await shot('avatar-mobile');
+    await page.setViewportSize({width:1260,height:880});
+    await shot('avatar-desktop');
+    await page.getByRole('link',{name:/View public profile/}).click();
+    await page.waitForURL(base+'/profile/mika');
+    await first(0);
+    assert.equal(await page.locator('.appearance, .sharing, .profile-avatar').count(),0);
+    await page.setViewportSize(mobile);
     session=null;
     await go('/profile/mika');
     await first(0);

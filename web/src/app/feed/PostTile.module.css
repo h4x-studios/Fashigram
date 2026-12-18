@@ -7,7 +7,10 @@
     background: var(--background-secondary);
 }
 .tile strong { display: block; margin: 6px 0 2px; font-size: 1rem; letter-spacing: -.02em; }
-.tile:hover strong { color: var(--primary-pink); }
+.tile > a { display: block; border-radius: 10px; }
+.tile > a:hover strong, .meta a:hover { color: var(--primary-pink); }
+.meta a { display: inline-block; padding-block: 5px; max-width: 100%; }
+.meta a:hover { text-decoration: underline; }
 .meta { color: var(--text-secondary); font-size: .8125rem; }
 .count {
     position: absolute;

@@ -9,6 +9,9 @@ export const origin = snapLab ? 'http://127.0.0.1:3271' : 'https://fashigram.com
 const allowedOrigins = new Set(snapLab ? [origin] : [origin, 'https://fashigram.vercel.app']);
 export function requestOrigin(req: Request) {
     const target = new URL(req.url).origin;
+    // NextURL normalizes loopback IPs to localhost. Keep the lab cookie and
+    // callback on the browser's original host, with the same exact write check.
+    if (snapLab && target === 'http://localhost:3271' && req.headers.get('host') === '127.0.0.1:3271') return origin;
     return allowedOrigins.has(target) ? target : null;
 }
 export function isTrustedWrite(req: Request) {

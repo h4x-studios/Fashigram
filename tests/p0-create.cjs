@@ -29,6 +29,7 @@ async function run() {
       const url = new URL(request.url());
       if (url.origin !== origin) return route.abort();
       const path = url.pathname;
+      if (path === '/auth/connect' && request.method() === 'POST') return route.fulfill({ status: 204 });
       if (path === '/api/session') {
         return route.fulfill({ contentType: 'application/json', body: JSON.stringify(session) });
       }
@@ -67,13 +68,13 @@ async function run() {
     const button = name => page.getByRole('button', { name, exact: true });
     const openCreate = () => page.goto(origin + '/create', { waitUntil: 'domcontentloaded' });
     await openCreate();
-    const signIn = page.getByRole('link', { name: 'Sign in to post' });
+    const signIn = page.getByRole('button', { name: 'Sign in to post' });
     await signIn.waitFor();
     assert.equal(await picker.count(), 0);
-    assert.equal(await signIn.getAttribute('href'), '/auth/login?next=/create');
-    await signIn.click();
-    await page.waitForURL(origin + '/auth/login?next=/create');
     assert.equal(await page.locator('main form').getAttribute('action'), '/auth/connect?next=/create');
+    const start = page.waitForResponse(origin + '/auth/connect?next=/create');
+    await signIn.click();
+    assert.equal((await start).request().method(), 'POST');
     assert.equal(uploads.length, 0);
 
     session = { ...member, is_placeholder_username: true };
@@ -147,7 +148,7 @@ async function run() {
     assert.deepEqual(attempts[1], attempts[0], 'Unchanged retry reuses the original key and content');
     await caption.fill('Edited draft');
     await button('Post').click();
-    await page.waitForURL(origin + '/post/' + postId);
+    await page.waitForURL(origin + '/' + member.username + '/post/' + postId);
     await page.getByText(/Edited draft/).waitFor();
     assert.equal(attempts.length, 3);
     assert.notEqual(attempts[2].key, attempts[1].key, 'Edited content gets a new key');

@@ -10,53 +10,25 @@ import styles from "../profile.module.css";
 export default function Page({ params }: { params: Promise<{ username: string }> }) {
     const { username } = use(params);
     const router = useRouter();
-    const { user: authUser, loading: authLoading } = useAuth(); // Get logged-in user from Supabase
-    const [user, setUser] = useState<User | null>(null);
-    const [posts, setPosts] = useState<PostData[]>([]);
-    const [loading, setLoading] = useState(true);
+    const { user: authUser, loading: authLoading } = useAuth();
+    const ownPage = username.toLowerCase() === 'you';
+    const target = ownPage ? authUser?.username : username;
+    const [archive, setArchive] = useState<{ target: string; user: User | null; posts: PostData[] }>();
 
     useEffect(() => {
-        if (authLoading && username.toLowerCase() === 'you') return;
-        const loadData = async () => {
-            setLoading(true);
-            const decodedUsername = decodeURIComponent(username);
-            let targetUsername = decodedUsername;
+        if (ownPage && authLoading) return;
+        if (!target || (ownPage && authUser?.is_placeholder_username)) {
+            router.replace(target ? '/auth/setup' : '/auth/login');
+            return;
+        }
+        let current = true;
+        Promise.all([demoStore.getUser(target), demoStore.getPostsByUsername(target)])
+            .then(([user, posts]) => { if (current) setArchive({ target, user, posts }); })
+            .catch(() => { if (current) setArchive({ target, user: null, posts: [] }); });
+        return () => { current = false; };
+    }, [target, ownPage, authUser?.is_placeholder_username, authLoading, router]);
 
-            // ALIAS: "you" (case-insensitive) -> Logged-in user
-            if (decodedUsername.toLowerCase() === 'you' && authUser) {
-                targetUsername = authUser.username;
-            } else if (decodedUsername.toLowerCase() === 'you' && !authUser) {
-                // Not logged in trying to view 'you'
-                router.push('/auth/login');
-                return;
-            }
-
-            let userData = await demoStore.getUser(targetUsername);
-
-            // "You" fallback if missing in DB but exists in Auth (shouldn't happen with proper seed, but for robustness)
-            if (!userData && authUser && authUser.username === targetUsername) {
-                // We rely on AuthContext if DB lookup fails?
-                // Or we can construct a transient User object.
-                userData = {
-                    id: authUser.id,
-                    username: authUser.username,
-                    avatarUrl: authUser.avatar_url || `https://api.dicebear.com/7.x/avataaars/svg?seed=${authUser.username}`,
-                    bio: authUser.bio || ''
-                };
-            }
-
-            if (userData) {
-                const userPosts = await demoStore.getPostsByUsername(targetUsername);
-                setUser(userData);
-                setPosts(userPosts);
-            }
-            setLoading(false);
-        };
-
-        loadData();
-    }, [username, authUser, authLoading, router]);
-
-    if (loading) {
+    if (!archive || archive.target !== target) {
         return (
             <div className={styles.centerMessage}>
                 <p>Loading archive...</p>
@@ -64,6 +36,7 @@ export default function Page({ params }: { params: Promise<{ username: string }>
         );
     }
 
+    const { user, posts } = archive;
     if (!user) {
         return (
             <div className={styles.container}>
@@ -77,7 +50,7 @@ export default function Page({ params }: { params: Promise<{ username: string }>
         );
     }
 
-    const isOwner = authUser?.username === user.username;
-
-    return <ProfileView user={user} posts={posts} isOwner={isOwner} />;
+    // A named URL always shows the visitor view, including to the account owner.
+    const isOwner = ownPage && authUser?.id === user.id;
+    return <ProfileView key={username} user={user} posts={posts} isOwner={isOwner} />;
 }

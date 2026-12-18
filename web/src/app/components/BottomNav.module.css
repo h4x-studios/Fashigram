@@ -36,6 +36,8 @@
     line-height: 1.2;
 }
 
+.signIn { display: grid; }
+.signIn button { border: 0; background: transparent; cursor: pointer; }
 .item:hover {
     background: var(--background-secondary);
 }

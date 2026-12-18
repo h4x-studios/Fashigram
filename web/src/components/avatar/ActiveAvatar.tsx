@@ -4,6 +4,7 @@ import {useEffect,useState} from 'react';
 import {doll,styles,initial,makeDefs,hairColors} from './wardrobe-renderer.mjs';
 
 import {Sharing} from './Viewer';
+import {HangerIcon} from '@/app/components/Icons';
 
 type Appearance = {revision:number;name:string;items:string[];hairColor:string;traits?:Record<string,string>};
 const starter:Appearance={revision:0,name:'My avatar',items:initial,hairColor:'espresso'};
@@ -52,17 +53,27 @@ export function useAppearance(member?:string){
   return {worn,error};
 }
 
+function DressingRoom() {
+  return <form method="post" action="/auth/dressing-room">
+    <button><HangerIcon /> Open Dressing Room</button>
+  </form>;
+}
+
 export function ActiveAvatar({member}:{member:string}){
   const {worn,error}=useAppearance(member);
-  if(!worn) return <p role="status">{error?'Unable to refresh your avatar. Retrying…':'Loading your avatar…'}</p>;
-  return <><section data-scene={worn.traits?.scene||"blush"} className="appearance" data-revision={worn.revision} aria-label="My avatar">
+  if(!worn) return <div className="profile-copy"><p role="status">{error?'Unable to refresh your avatar. Retrying…':'Loading your avatar…'}</p>
+    {error && <DressingRoom />}</div>;
+  return <><section className="appearance" data-revision={worn.revision} aria-label="My avatar">
     <div className="profile-copy">
-      <small>{worn.revision?'Active avatar':'Starter avatar'}</small>
+      <small>{worn.revision?'Currently wearing':'Starter avatar'}</small>
       <h2>{worn.name}</h2>
-      <p>{worn.revision?'Worn in both apps':'Choose your first outfit in the Dressing Room.'}</p>
+      <p>{worn.revision?'Your full look on Fashigram and Coordex.':'Choose your first outfit in Coordex.'}</p>
+      <DressingRoom />
     </div>
-    <div className="profile-doll" role="img" aria-label="Active avatar"
-      dangerouslySetInnerHTML={{__html:makeDefs()+doll(worn.items,false,worn.hairColor,worn.traits)}}/>
+    <div className="avatar-stage" data-scene={worn.traits?.scene||"blush"}>
+      <div className="profile-doll" role="img" aria-label="Active avatar"
+        dangerouslySetInnerHTML={{__html:makeDefs()+doll(worn.items,false,worn.hairColor,worn.traits)}}/>
+    </div>
   </section>
     {worn.revision>0 && <Sharing member={member} key={member}/>}
   </>;

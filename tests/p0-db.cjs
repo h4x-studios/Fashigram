@@ -19,6 +19,7 @@ async function test() {
     await db.exec(read(__dirname + '/../web/supabase/migrations/20261217040000_fashigram_p0.sql'));
 
     await db.exec(read(__dirname + '/../web/supabase/migrations/20261217050000_visual_refresh.sql'));
+    await db.exec(read(__dirname + '/../web/supabase/migrations/20261218230908_circle_owner_delete.sql'));
     const as = async (role, claims = {}, headers = {}) => {
       await db.exec(`reset role; set role ${role};`);
       await sql("select set_config('request.jwt.claims',$1,false),set_config('request.headers',$2,false)",
@@ -154,9 +155,11 @@ async function test() {
     await sql("insert into fg_circle_members(circle_id,user_id,role,status,invited_by_user_id,joined_at) values ($1,fg_id(),'OWNER','ACTIVE',fg_id(),now())", [circle]);
     await sql("insert into fg_circle_members(circle_id,user_id,role,status,invited_by_user_id) values ($1,$2,'MEMBER','INVITED',fg_id())", [circle,invited.id]);
     const accept = () => first("update fg_circle_members set status='ACTIVE', joined_at=now() where circle_id=$1 and user_id=$2 and status='INVITED' returning circle_id",[circle,invited.id]);
-    const change = () => first("update fg_circles set description='Test edit' where id=$1 returning id", [circle]);
+    const change = () => first("update fg_circles set name='New name',description='Test edit' where id=$1 returning id", [circle]);
+    const remove = () => first('delete from fg_circles where id=$1 returning id', [circle]);
     const feature = () => sql("insert into fg_spotlight_entries(circle_id,post_id,added_by_user_id) values($1,$2,fg_id())",[circle,post]);
     assert.equal(await change(),circle);
+    assert.equal(await first('select name from fg_circles where id=$1', [circle]), 'New name');
     assert.equal(await accept(), undefined);
     await guest();
     assert.equal(await accept(),undefined);
@@ -177,6 +180,20 @@ async function test() {
     assert.equal(await first('select count(*)::int from fg_spotlight_entries'),0);
     await use(owner.token);
     assert.equal(await first('delete from fg_spotlight_entries returning post_id'),post);
+    await feature();
+    await guest();
+    assert.equal(await remove(),undefined);
+    await use(other.token);
+    assert.equal(await remove(),undefined);
+    await use(invited.token);
+    assert.equal(await remove(),undefined);
+    await use(owner.token);
+    assert.equal(await remove(),circle);
+    await db.exec('reset role');
+    assert.equal(await first('select count(*)::int from fg_circle_members where circle_id=$1',[circle]),0);
+    assert.equal(await first('select count(*)::int from fg_spotlight_entries where circle_id=$1',[circle]),0);
+    assert.equal(await first('select id from fg_posts where id=$1',[post]),post);
+    console.log('PASS owner-only circle rename and deletion, cascaded memberships and Spotlight, original post preserved');
     console.log('PASS owner-only edits, invite-only acceptance, no escalation or replay, Spotlight access, attribution and duplicate guard');
   } finally {
     await db.close();
