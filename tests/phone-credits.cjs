@@ -115,8 +115,7 @@ async function run(){
   }finally{await browser.close();}
 }
 
-// Exercise actual route logic and Sharp using in-memory objects and anonymous clients.
-// --route-only runs this section with web dependencies and no running app or browser.
+// Use the actual Fashigram route and a stub CoorDex image response.
 async function testPreviewRoute(){
   const fs=require('node:fs'),path=require('node:path');
   const ts=require('../web/node_modules/typescript'),sharp=require('../web/node_modules/sharp');
@@ -126,64 +125,72 @@ async function testPreviewRoute(){
     compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS}
   });
   assert.equal(diagnostics.length,0);
-  const logs=[],modes=[],out={},env={};
-  const record={id:post.user_id,image:post.id};
-  const bytes=await sharp({create:{width:540,height:270,channels:3,background:'#EEE'}}).png().toBuffer();
-  let scenario='ok',downloads=0;
+  const logs=[],out={},env={},calls=[];
+  const bytes=await sharp({create:{width:480,height:240,channels:3,background:'#EEE'}}).webp().toBuffer();
+  const token='b'.repeat(72),handle='a'.repeat(64);
+  let scenario='ok',sessionReads=0;
   const adapter={
-    snapEnabled:true,coordex:'https://example.invalid',privateHeaders:{'Cache-Control':'private, no-store'},
-    async sharedClient(guest){
-      modes.push(guest);
-      return {
-        rpc:async()=>({data:scenario==='resolve'?null:scenario==='image-reference'?{}:record}),
-        from:()=>({
-          select(){return this;},eq(){return this;},
-          async maybeSingle(){
-            if(scenario==='image-lookup')return {error:new Error('private failure')};
-            if(scenario==='image-mapping')return {data:null};
-            return {data:{storage_path:scenario==='object-key'?'../invalid':'public/approved-file.png'}};
-          }
-        }),
-        storage:{from:()=>({download:async()=>{
-          downloads++;
-          if(scenario==='storage-download')return {data:null};
-          if(scenario==='object-size')return {data:{size:16*1024*1024}};
-          return {data:new Blob([scenario==='webp-transform'?'invalid':bytes])};
-        }})}
-      };
+    snapEnabled:true,coordex:'https://example.invalid/x',privateHeaders:{'Cache-Control':'private, no-store'},
+    async connectionHeaders(){
+      sessionReads++;
+      return scenario==='choice-session'?{}:{apikey:'do-not-forward','X-Fashigram-Session':token};
     }
   };
-  const stubs={'@/supabase/shared':adapter,sharp:{default:sharp}};
+  async function upstream(url,init){
+    calls.push({url,init});
+    if(scenario==='preview-request')throw new Error('Offline');
+    if(scenario==='preview-response')return new Response('private detail',{status:404});
+    const headers={'Content-Type':scenario==='wrong-type'?'text/html':'image/webp','Set-Cookie':'do-not-forward'};
+    if(scenario==='preview-size')return new Response(new Uint8Array(2097153),{headers});
+    return new Response(scenario==='preview-format'?'invalid':bytes,{headers});
+  }
   Function('exports','require','process','console','fetch',outputText)(
-    out,id=>{assert.ok(stubs[id]);return stubs[id];},{env},{warn:(tag,obj)=>logs.push({tag,...obj})},
-    ()=>assert.fail('No network access in route test')
+    out,id=>{assert.equal(id,'@/supabase/shared');return adapter;},{env},{warn:(tag,obj)=>logs.push({tag,...obj})},upstream
   );
-  const read=()=>out.GET(new Request('https://example.invalid'),{params:Promise.resolve({kind:'photo',ref:pieces[0].ref})});
+  const read=(kind='photo',ref=pieces[0].ref)=>out.GET(
+    new Request('https://example.invalid',{headers:{cookie:'unrelated',authorization:'ignored'}}),
+    {params:Promise.resolve({kind,ref})});
   const response=await read();
   assert.equal(response.status,200);
   assert.equal(response.headers.get('content-type'),'image/webp');
   assert.equal(response.headers.get('cache-control'),'private, no-store');
-  const meta=await sharp(Buffer.from(await response.arrayBuffer())).metadata();
-  assert.deepEqual([meta.format,meta.width,meta.height],['webp',480,240]);
-  scenario='resolve';
+  assert.equal(response.headers.has('set-cookie'),false);
+  assert.deepEqual(Buffer.from(await response.arrayBuffer()),bytes);
+  assert.equal(calls[0].url,adapter.coordex+'/api/shared-image/?snap='+pieces[0].ref);
+  assert.deepEqual(calls[0].init.headers,{Accept:'image/webp'});
+  assert.equal(calls[0].init.cache,'no-store');
+  assert.equal(calls[0].init.redirect,'error');
+  assert.equal(sessionReads,0);
+  scenario='preview-response';
   const withheld=await read();
   assert.equal(withheld.status,404);
   assert.equal(withheld.headers.has('X-Request-Id'),false);
-  assert.equal(logs.length,0);
   const message=await withheld.text();
+  assert.ok(!message.includes('private detail'));
+  assert.equal(logs.length,0);
+  scenario='wrong-type';
+  assert.equal((await read()).status,404);
   env.FG_CREDIT_DIAGNOSTICS='1';
-  for(scenario of ['resolve','image-reference','image-lookup','image-mapping','object-key','storage-download','object-size','webp-transform']){
-    downloads=0;
-    const failed=await read();
+  for(scenario of ['preview-request','preview-response','preview-size','preview-format','choice-session']){
+    const choice=scenario==='choice-session';
+    const before=calls.length;
+    const failed=choice?await read('choice',handle):await read();
     assert.equal(failed.status,404);
     assert.equal(await failed.text(),message);
     const requestId=failed.headers.get('X-Request-Id');
-    assert.match(requestId,/^[0-9a-f-]{36}$/);
-    assert.deepEqual(logs.pop(),{tag:'fg.credit.preview',requestId,stage:scenario,kind:'photo'});
-    assert.equal(downloads,['storage-download','object-size','webp-transform'].includes(scenario)?1:0);
+    assert.match(requestId,/^[a-f0-9-]{36}$/);
+    assert.deepEqual(logs.pop(),{tag:'fg.credit.preview',requestId,stage:scenario,kind:choice?'choice':'photo'});
+    assert.equal(calls.length,before+(choice?0:1));
   }
-  assert.ok(modes.every(guest=>guest===true));
-  console.log('PASS anonymous thumbnail WebP generation, all eight diagnostic stages and opaque denial');
+  scenario='ok';
+  assert.equal((await read('choice',handle)).status,200);
+  assert.equal(calls.at(-1).url,adapter.coordex+'/api/shared-image/?choice='+handle);
+  assert.deepEqual(calls.at(-1).init.headers,{Accept:'image/webp','X-Fashigram-Session':token});
+  assert.equal(sessionReads,2);
+  const before=calls.length;
+  assert.equal((await read('photo','invalid')).status,404);
+  assert.equal(calls.length,before);
+  console.log('PASS scoped WebP proxy, isolated picker sessions, response limits, revocation and opaque failure');
 }
 
 testPreviewRoute().then(()=>process.argv.includes('--route-only')?undefined:run())
