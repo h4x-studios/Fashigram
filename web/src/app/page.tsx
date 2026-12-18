@@ -8,6 +8,8 @@ import { demoStore, PostData } from "./demo-store";
 import { LoadingGrid, FeedError, Tiles, TopFeed } from "./feed/FeedResults";
 import { ALL_STYLES, getSubstylesForStyle, hasSubstyles } from "./data/styles";
 import FilterDropdown from "./feed/FilterDropdown";
+import useFeedFilters from "./feed/useFeedFilters";
+import { filterPosts } from "../domain/feed";
 import { useAuth } from "./contexts/AuthContext";
 import {
   StarIcon,
@@ -27,10 +29,8 @@ export default function Home() {
     }
   }, [user, router]);
 
-  const [activeTab, setActiveTab] = useState<'new' | 'top'>('new');
-  const [styleFilter, setStyleFilter] = useState<string | null>(null);
-  const [substyleFilter, setSubstyleFilter] = useState<string | null>(null);
-  const [countryFilter, setCountryFilter] = useState<string | null>(null);
+  const { filters, change } = useFeedFilters();
+  const { sort: activeTab, style: styleFilter, substyle: substyleFilter, country: countryFilter } = filters;
 
   const [allPosts, setAllPosts] = useState<PostData[]>([]);
   const [status, setStatus] = useState<"pending" | "ready" | "error">("pending");
@@ -46,17 +46,7 @@ export default function Home() {
     return () => { current = false; };
   }, [attempt]);
 
-  function handleStyleChange(style: string | null) {
-    setStyleFilter(style);
-    setSubstyleFilter(null);
-  }
-
-  // getAllPosts returns newest first. Filtering preserves that order.
-  const posts = useMemo(() => allPosts.filter(post =>
-    (!styleFilter || post.style === styleFilter) &&
-    (!substyleFilter || post.substyle === substyleFilter) &&
-    (!countryFilter || post.countryName === countryFilter)
-  ), [allPosts, styleFilter, substyleFilter, countryFilter]);
+  const posts = useMemo(() => filterPosts(allPosts, filters), [allPosts, filters]);
 
   // Get unique countries from ALL posts
   const countries = Array.from(new Set(
@@ -81,14 +71,14 @@ export default function Home() {
           <button
             className={`${styles.tab} ${activeTab === 'new' ? styles.tabActive : ''}`}
             aria-pressed={activeTab === 'new'}
-            onClick={() => setActiveTab('new')}
+            onClick={() => change({ sort: 'new' })}
           >
             New
           </button>
           <button
             className={`${styles.tab} ${activeTab === 'top' ? styles.tabActive : ''}`}
             aria-pressed={activeTab === 'top'}
-            onClick={() => setActiveTab('top')}
+            onClick={() => change({ sort: 'top' })}
           >
             Top
           </button>
@@ -103,7 +93,7 @@ export default function Home() {
               homeSearch
               options={ALL_STYLES}
               selectedValue={styleFilter}
-              onSelect={handleStyleChange}
+              onSelect={style => change({ style })}
               placeholder="Search Styles..."
               icon={
                 <StarIcon
@@ -126,7 +116,7 @@ export default function Home() {
             <FilterDropdown
               options={countries}
               selectedValue={countryFilter}
-              onSelect={setCountryFilter}
+              onSelect={country => change({ country })}
               placeholder="Search Countries..."
               icon={
                 <GlobeIcon
@@ -143,7 +133,7 @@ export default function Home() {
               <FilterDropdown
                 options={availableSubstyles}
                 selectedValue={substyleFilter}
-                onSelect={setSubstyleFilter}
+                onSelect={substyle => change({ substyle })}
                 placeholder={`All ${styleFilter}`}
                 icon={
                   <StarIcon
@@ -168,7 +158,7 @@ export default function Home() {
           <div className={styles.emptyState} role="status">
             <h2>No matching looks</h2>
             <p>No posts match {[styleFilter, substyleFilter, countryFilter].filter(Boolean).join(" · ")} yet.</p>
-            <button type="button" onClick={() => { handleStyleChange(null); setCountryFilter(null); }}>
+            <button type="button" onClick={() => change({ style: null, substyle: null, country: null })}>
               Clear Filters
             </button>
           </div>
