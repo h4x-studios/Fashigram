@@ -1,5 +1,6 @@
 "use client";
 import { createContext, useContext, useEffect, useState, useRef, useCallback } from 'react';
+import { discardDraft, reconcileDraft } from '../create/draft';
 import { currentMember } from '@/supabase/config';
 
 // Application specific user interface (merging Auth User + Profile Table)
@@ -35,7 +36,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         const current = ++generation.current;
         try {
             const next = await currentMember();
-            if (current === generation.current) setUser(next);
+            if (current === generation.current) {
+                reconcileDraft(next?.id);
+                setUser(next);
+            }
         } catch {
             if (current === generation.current) setUser(null);
         } finally {
@@ -58,6 +62,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         const res = await fetch('/api/session', {method:'POST'});
         if (!res.ok) throw Error('Unable to revoke your session. Please retry.');
         generation.current++;
+        discardDraft();
         setUser(null);
     }
 
