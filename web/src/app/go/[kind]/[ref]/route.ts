@@ -1,5 +1,4 @@
-import { coordex, privateHeaders, sharedClient, snapEnabled } from '@/supabase/shared';
-import sharp from 'sharp';
+import { connectionHeaders, coordex, privateHeaders, sharedClient, snapEnabled } from '@/supabase/shared';
 
 const uuid = /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i;
 const headers = {...privateHeaders,'X-Robots-Tag':'noindex, nofollow','X-Content-Type-Options':'nosniff'};
@@ -22,33 +21,47 @@ export async function GET(req:Request, {params}:{params:Promise<{kind:string;ref
         return response;
     };
     try {
-        const client=await sharedClient(!choice);
-        const {data,error}=await client.rpc('fg_resolve',{p_kind:kind==='photo'?'piece':kind,p_ref:ref});
-        if (error || !data) return fail();
         if (choice || kind==='photo') {
-            stage='image-reference';
-            if (!uuid.test(data.image) || !uuid.test(data.id)) return fail();
-            // Anonymous storage access only. The session header never goes to Storage.
-            stage='image-lookup';
-            const guest=await sharedClient(true);
-            const {data:image,error:lookupError}=await guest.from('item_images').select('storage_path')
-                .eq('id',data.image).eq('wardrobe_item_id',data.id).maybeSingle();
-            if(lookupError) return fail();
-            stage='image-mapping';
-            const path=image?.storage_path;
-            if (!path) return fail();
-            stage='object-key';
-            if (!/^[a-z0-9_./-]+$/i.test(path) || path.includes('..') || path.startsWith('/')) return fail();
-            stage='storage-download';
-            const {data:blob}=await guest.storage.from('wardrobe-items').download(path);
-            if (!blob) return fail();
-            stage='object-size';
-            if (!blob.size || blob.size>15*1024*1024) return fail();
-            stage='webp-transform';
-            const thumb=await sharp(Buffer.from(await blob.arrayBuffer()),{limitInputPixels:40000000})
-                .rotate().resize(480,480,{fit:'inside',withoutEnlargement:true}).webp().toBuffer();
-            return new Response(new Uint8Array(thumb),{headers:{...headers,'Content-Type':'image/webp'}});
+            // CoorDex alone checks the live credit and reads the approved private object.
+            // Public photos never forward cookies, API keys or member credentials.
+            const upstreamHeaders:Record<string,string>={Accept:'image/webp'};
+            if (choice) {
+                stage='choice-session';
+                const session=(await connectionHeaders())['X-Fashigram-Session'];
+                if (!session) return fail();
+                upstreamHeaders['X-Fashigram-Session']=session;
+            }
+            stage='preview-request';
+            const query=new URLSearchParams({[choice?'choice':'snap']:ref});
+            const response=await fetch(coordex+'/api/shared-image/?'+query,{
+                headers:upstreamHeaders,cache:'no-store',redirect:'error',
+                signal:AbortSignal.timeout(12000),
+            });
+            stage='preview-response';
+            if (response.status!==200 || response.headers.get('content-type')?.split(';')[0]!=='image/webp' ||
+                !response.body) return fail();
+            stage='preview-size';
+            const max=2*1024*1024;
+            if (Number(response.headers.get('content-length'))>max) return fail();
+            const stream=response.body.getReader();
+            const chunks:Uint8Array[]=[];
+            let size=0;
+            while (true) {
+                const {value,done}=await stream.read();
+                if (done) break;
+                size+=value.byteLength;
+                if (size>max) { await stream.cancel(); return fail(); }
+                chunks.push(value);
+            }
+            stage='preview-format';
+            const bytes=Buffer.concat(chunks);
+            if (size<20 || bytes.toString('ascii',0,4)!=='RIFF' || bytes.toString('ascii',8,12)!=='WEBP' ||
+                bytes.readUInt32LE(4)!==size-8) return fail();
+            return new Response(new Uint8Array(bytes),{headers:{...headers,'Content-Type':'image/webp'}});
         }
+        const client=await sharedClient(true);
+        const {data,error}=await client.rpc('fg_resolve',{p_kind:kind,p_ref:ref});
+        if (error || !data) return fail();
         if (kind==='coord' ? !/^[a-z0-9_-]{32,128}$/i.test(data.token) : !uuid.test(data.id)) return unavailable();
         const path=kind==='coord' ? '/coord/'+data.token+'/' :
             '/item/'+data.id+'/'+(data.coord ? '?snap='+ref : '');
