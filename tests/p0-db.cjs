@@ -105,7 +105,8 @@ async function test() {
     }
     const origin = 'http://127.0.0.1:3261';
     const server = {
-      origin, privateHeaders: { 'Cache-Control':'private, no-store' },
+      origin, isTrustedWrite: req => new URL(req.url).origin === origin && req.headers.get('origin') === origin,
+      privateHeaders: { 'Cache-Control':'private, no-store' },
       async sharedClient() {
         return { async rpc(name, args) {
           assert.equal(name, 'fg_publish_post');
