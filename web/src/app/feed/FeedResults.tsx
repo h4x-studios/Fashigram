@@ -4,12 +4,7 @@ import { useState, useEffect } from "react";
 import { demoStore, type PostData } from "../demo-store";
 import styles from "../page.module.css";
 import PostTile from "./PostTile";
-
-async function calculateTopScore(post: PostData, now: number) {
-  const declaredVotes = await demoStore.getVoteCountForStyle(post.id, post.style);
-  const hoursOld = Math.max(0, now - Date.parse(post.createdAt)) / 3_600_000;
-  return declaredVotes * (1 / Math.log10(hoursOld + 10));
-}
+import { rankTop } from "../../domain/feed";
 
 export function LoadingGrid() {
   return (
@@ -31,7 +26,29 @@ export function FeedError({ onRetry }: { onRetry: () => void }) {
 }
 
 export function Tiles({ posts }: { posts: PostData[] }) {
-  return posts.map(post => <PostTile key={post.id} post={post} />);
+  // Wait for the actual (possibly ranked) tiles before restoring. The loading
+  // skeleton is usually too short for the browser's own scroll restoration.
+  useEffect(() => {
+    const anchor = window.history.state?.fgFeedAnchor;
+    if (window.location.pathname !== '/' || !anchor || !Number.isFinite(anchor.top) ||
+        !Number.isInteger(anchor.index) || anchor.index < 0) return;
+    const frame = requestAnimationFrame(() => {
+      if (window.location.pathname !== '/' || !window.history.state?.fgFeedAnchor) return;
+      const tiles = document.querySelectorAll<HTMLAnchorElement>('main [data-feed-post]');
+      const index = posts.findIndex(post => post.id === anchor.id);
+      const target = tiles[index < 0 ? Math.min(anchor.index, tiles.length - 1) : index];
+      if (!target) return;
+      const offset = target.getBoundingClientRect().top - anchor.top;
+      window.scrollBy(0, offset);
+      target.focus({ preventScroll: true });
+      const state = { ...window.history.state };
+      delete state.fgFeedAnchor;
+      window.history.replaceState(state, '');
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [posts]);
+
+  return posts.map((post, index) => <PostTile key={post.id} post={post} index={index} />);
 }
 
 export function TopFeed({ posts }: { posts: PostData[] }) {
@@ -41,9 +58,11 @@ export function TopFeed({ posts }: { posts: PostData[] }) {
   useEffect(() => {
     let current = true;
     const now = Date.now();
-    Promise.all(posts.map(async post => ({ post, score: await calculateTopScore(post, now) })))
-      .then(scores => {
-        const ranked = scores.sort((a, b) => b.score - a.score || Date.parse(b.post.createdAt) - Date.parse(a.post.createdAt)).map(entry => entry.post);
+    Promise.all(posts.map(async post => [
+      post.id, await demoStore.getVoteCountForStyle(post.id, post.style),
+    ] as const))
+      .then(entries => {
+        const ranked = rankTop(posts, new Map(entries), now);
         if (current) setResult({ source: posts, ranked });
       })
       .catch(() => { if (current) setResult({ source: posts, ranked: null }); });
