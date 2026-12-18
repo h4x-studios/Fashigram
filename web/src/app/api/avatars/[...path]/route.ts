@@ -1,4 +1,4 @@
-import {sharedClient} from '@/supabase/shared';
+import {sharedClient, isTrustedWrite} from '@/supabase/shared';
 
 const application = 'fashigram';
 const headers = {'Cache-Control':'private, no-store'};
@@ -6,7 +6,7 @@ async function handler(req: Request, {params}:{params:Promise<{path:string[]}>})
     const [action, value, ...extra] = (await params).path;
     const write = req.method === 'POST';
     const fail = (status:number) => new Response(null,{status,headers});
-    if (extra.length || (write && (action !== 'sharing' || req.headers.get('origin') !== 'https://fashigram.vercel.app'))) return fail(403);
+    if (extra.length || (write && (action !== 'sharing' || !isTrustedWrite(req)))) return fail(403);
     if (value && ['public','profile'].includes(action)) {
         const client = await sharedClient(true);
         if (value.length > 96 || (action==='public'&&!/^[a-f0-9-]{36}$/.test(value))) return fail(404);

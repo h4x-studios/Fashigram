@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { cookieOptions, origin, privateHeaders, sessionKey, sharedClient } from '@/supabase/shared';
+import { cookieOptions, isTrustedWrite, privateHeaders, sessionKey, sharedClient } from '@/supabase/shared';
 
 export async function GET() {
     const client = await sharedClient();
@@ -13,7 +13,7 @@ export async function GET() {
         avatar_url:user?.avatar_url, bio:user?.bio, is_placeholder_username:!user});
 }
 export async function POST(request:Request) {
-    if(request.headers.get('origin')!==origin) return new Response(null,{status:403});
+    if(!isTrustedWrite(request)) return new Response(null,{status:403});
     const {error} = await (await sharedClient()).rpc('fg_logout');
     const res = new NextResponse(null,{status:error?503:204,headers:privateHeaders});
     res.cookies.set(sessionKey,'',{...cookieOptions,maxAge:0});

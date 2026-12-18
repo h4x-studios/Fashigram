@@ -5,14 +5,24 @@ const assert = require('node:assert/strict');
 const { createHash } = require('node:crypto');
 const ts = require('../web/node_modules/typescript');
 
-const origin = 'https://fashigram.test';
+const origins = ['https://fashigram.com', 'https://fashigram.vercel.app'];
+// Execute the same allowlist as the routes with external services disabled.
+const policy = {};
+const source = fs.readFileSync(path.join(__dirname, '../web/src/supabase/shared.ts'), 'utf8');
+const compiled = ts.transpileModule(source, {
+  compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
+});
+Function('exports', 'require', 'process', compiled.outputText)(policy, name => {
+  assert.ok(['server-only', 'next/headers', '@supabase/supabase-js'].includes(name));
+  return {};
+}, {env: {VERCEL:'1'}});
 const coordex = 'https://identity.test';
 const code = 'b'.repeat(72);
 const token = 'c'.repeat(72);
 let exchange;
 let rejectExchange = false;
 const server = {
-  origin, coordex, sessionKey: 'mock-session', cookieOptions: { httpOnly: true }, privateHeaders: {},
+  isTrustedWrite: policy.isTrustedWrite, requestOrigin: policy.requestOrigin, coordex, sessionKey: 'mock-session', cookieOptions: { httpOnly: true }, privateHeaders: {},
   async sharedClient() {
     return {
       async rpc(name, args) {
@@ -49,7 +59,16 @@ const { POST } = loadRoute('connect/route.ts');
 const { GET } = loadRoute('finish/route.ts');
 
 async function run() {
-  for (const next of ['/create', '/create?unexpected', 'https://example.invalid', '//example.invalid', '/', '']) {
+  for (const to of [...origins, 'https://fashigram.com.evil.test', 'http://fashigram.com', 'https://fashigram.com:8443']) {
+    for (const from of [...origins, to, null]) {
+      const request = new Request(to+'/auth/connect', {method:'POST', headers:from ? {Origin:from} : {}});
+      const allowed = origins.includes(to) && to === from;
+      assert.equal(policy.isTrustedWrite(request), allowed);
+      if (!allowed) assert.equal((await POST(request)).status,403);
+    }
+    if (!origins.includes(to)) assert.equal((await GET({url:to+'/auth/finish'})).status,403);
+  }
+  for (const origin of origins) for (const next of ['/create', '/create?unexpected', 'https://example.invalid', '//example.invalid', '/', '']) {
     const url = origin + '/auth/connect?next=' + encodeURIComponent(next);
     const forbidden = await POST(new Request(url, { method: 'POST', headers: { Origin: coordex } }));
     assert.equal(forbidden.status, 403);
@@ -58,6 +77,7 @@ async function run() {
     assert.equal(start.options.status, 303);
     const outbound = new URL(start.url);
     assert.equal(outbound.origin, coordex);
+    assert.equal(outbound.searchParams.get('site'), origin === 'https://fashigram.com' ? 'custom' : null);
     assert.equal(outbound.searchParams.has('next'), false);
     const cookie = start.cookies.get('__Host-fg-login');
     const [state, verifier] = cookie.split('.');
@@ -67,7 +87,7 @@ async function run() {
     function finish(stateArg, codeArg) {
       const nextUrl = new URL(origin + '/auth/finish');
       nextUrl.search = new URLSearchParams({ state: stateArg, code: codeArg, next: '//example.invalid' });
-      return GET({ nextUrl, cookies: new Map([['__Host-fg-login', { value: cookie }]]) });
+      return GET({ url: nextUrl.href, nextUrl, cookies: new Map([['__Host-fg-login', { value: cookie }]]) });
     }
 
     const retry = origin + '/auth/login?retry=1' + (next === '/create' ? '&next=/create' : '');
@@ -86,7 +106,7 @@ async function run() {
     assert.equal(done.cookies.get('__Host-fg-login'), '');
     assert.equal(done.cookies.get('mock-session'), token);
   }
-  console.log('PASS login origin, challenge, session, exact /create return, malicious redirects, invalid state, code and exchange');
+  console.log('PASS both Fashigram origins, custom callback, cross-host denial, challenge, session, exact /create return, malicious redirects, invalid state, code and exchange');
 }
 
 run().catch(error => {

@@ -5,6 +5,10 @@
     scroll-margin-block: 56px 90px;
 }
 
+@media (max-width: 1099px) {
+    .container { flex-basis: min(8rem, 100%); }
+}
+
 .field, .trigger, .icon, .choice {
     display: flex;
     align-items: center;
@@ -21,7 +25,7 @@
     color: var(--text-primary);
     font: inherit;
     font-weight: 500;
-    font-size: 14px;
+    font-size: .875rem;
     background: none;
     border: none;
     text-align: left;
@@ -69,7 +73,7 @@
     padding: 9px;
     min-height: 44px;
     font: inherit;
-    font-size: 16px;
+    font-size: 1rem;
     background: var(--background);
     color: var(--text-primary);
     border: 1px solid var(--control-border);
@@ -80,6 +84,7 @@
     overflow-y: auto;
     max-height: min(270px, 42dvh);
     margin-top: 4px;
+    overscroll-behavior-y: contain;
 }
 
 .choice {
@@ -102,7 +107,7 @@
     padding: 12px;
     text-align: center;
     color: var(--text-secondary);
-    font-size: 14px;
+    font-size: .875rem;
 }
 
 @media (max-width: 370px) {

@@ -17,7 +17,7 @@
     width: 100%;
     max-width: 480px;
     margin: 0 auto;
-    padding: 0 8px;
+    padding: 0 clamp(0px, 4vw - 0.7rem, 8px);
     height: 100%;
 }
 
@@ -31,6 +31,7 @@
     border-radius: var(--radius-sm);
     color: var(--text-secondary);
     font-size: 0.8125rem;
+    letter-spacing: -.015em;
     font-weight: 500;
     line-height: 1.2;
 }

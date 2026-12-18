@@ -1,4 +1,4 @@
-import { sharedClient, origin, privateHeaders as headers, snapEnabled } from '@/supabase/shared';
+import { sharedClient, isTrustedWrite, privateHeaders as headers, snapEnabled } from '@/supabase/shared';
 
 type Context = {params:Promise<{id:string}>};
 const uuid = /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i;
@@ -17,7 +17,7 @@ export async function GET(req:Request, {params}:Context) {
 export async function PUT(req:Request,{params}:Context) {
     const {id} = await params;
     if (!snapEnabled || !uuid.test(id)) return fail(404);
-    if (req.headers.get('origin')!==origin) return fail(403);
+    if (!isTrustedWrite(req)) return fail(403);
     const text = await req.text();
     if (text.length > 65536) return fail(413);
     let body;

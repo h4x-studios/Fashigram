@@ -12,7 +12,7 @@ const outfit = Outfit({
 });
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://fashigram.vercel.app"),
+  metadataBase: new URL("https://fashigram.com"),
   title: "Fashigram",
   description: "Fashion discovery driven by consensus.",
 };

@@ -5,7 +5,16 @@ import { createClient } from '@supabase/supabase-js';
 // Local integration uses a disposable HTTP adapter with synthetic sessions only.
 export const snapLab = !process.env.VERCEL && process.env.FASHIGRAM_SNAP_LAB === '1';
 export const snapEnabled = process.env.NEXT_PUBLIC_SNAP_ENABLED === '1';
-export const origin = snapLab ? 'http://127.0.0.1:3271' : 'https://fashigram.vercel.app';
+export const origin = snapLab ? 'http://127.0.0.1:3271' : 'https://fashigram.com';
+const allowedOrigins = new Set(snapLab ? [origin] : [origin, 'https://fashigram.vercel.app']);
+export function requestOrigin(req: Request) {
+    const target = new URL(req.url).origin;
+    return allowedOrigins.has(target) ? target : null;
+}
+export function isTrustedWrite(req: Request) {
+    const target = requestOrigin(req);
+    return target !== null && req.headers.get('origin') === target;
+}
 export const coordex = snapLab ? 'http://localhost:3272/x' : 'https://co-or.de/x';
 export const sessionKey = '__Host-fg';
 export const cookieOptions = { secure: true, httpOnly: true, sameSite: 'lax' as const, path: '/' };

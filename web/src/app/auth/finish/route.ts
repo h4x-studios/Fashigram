@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { cookieOptions, origin, privateHeaders, sessionKey, sharedClient } from '@/supabase/shared';
+import { cookieOptions, requestOrigin, privateHeaders, sessionKey, sharedClient } from '@/supabase/shared';
 
 export async function GET(req: NextRequest) {
+    const origin = requestOrigin(req);
+    if (!origin) return new Response(null, {status:403, headers:privateHeaders});
     const [state, verifier, intent] = (req.cookies.get('__Host-fg-login')?.value || '').split('.');
     const creating = intent === 'create';
     const retry = creating ? '/auth/login?retry=1&next=/create' : '/auth/login?retry=1';
