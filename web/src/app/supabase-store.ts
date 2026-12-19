@@ -1,5 +1,7 @@
 import { currentMember, supabase } from '@/supabase/config';
 import { PostData, StyleVote, User, Circle, CircleMember, SpotlightEntry } from './types';
+import { getSubstylesForStyle } from './data/styles';
+import { voteKey } from './data/styleVotes';
 
 interface PostRow {
     id: string;
@@ -126,6 +128,30 @@ export class SupabaseStore {
     }
 
     // VOTES
+    async getPostIdsWithSuggestedSubstyles(style: string, substyle: string | null): Promise<Set<string>> {
+        const children = substyle ? [substyle] : getSubstylesForStyle(style);
+        const postIds = new Set<string>();
+        if (!children.length) return postIds;
+
+        const keys = children.map(child => voteKey(style, child));
+        const pageSize = 500;
+        let after: string | undefined;
+        for (;;) {
+            const query = supabase.from('post_genre_votes')
+                .select('id,post_id')
+                .eq('vote_type', 'SUGGESTED')
+                .in('genre', keys)
+                .order('id')
+                .limit(pageSize);
+            const { data, error } = await (after ? query.gt('id', after) : query)
+                .overrideTypes<{ id: string; post_id: string }[], { merge: false }>();
+            if (error || !data) throw new Error('Unable to load suggested substyles.');
+            for (const row of data) postIds.add(row.post_id);
+            if (data.length < pageSize) return postIds;
+            after = data[data.length - 1].id;
+        }
+    }
+
     async getVotesForPost(postId: string): Promise<StyleVote[]> {
         const { data, error } = await supabase
             .from('post_genre_votes')

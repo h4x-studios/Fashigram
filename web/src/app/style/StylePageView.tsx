@@ -15,10 +15,9 @@ function StyleFeed({ name, top }: { name: string; top: boolean }) {
 
     useEffect(() => {
         let active = true;
-        demoStore.getAllPosts().then(allPosts => {
+        Promise.all([demoStore.getAllPosts(), demoStore.getPostIdsWithSuggestedSubstyles(name, null)]).then(([allPosts, suggested]) => {
             if (!active) return;
-            const matches = allPosts.filter(post => post.style === name);
-            setPosts(matches.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)));
+            setPosts(allPosts.filter(post => post.style === name || suggested.has(post.id)));
         }).catch(() => {
             if (active) setFailed(true);
         });

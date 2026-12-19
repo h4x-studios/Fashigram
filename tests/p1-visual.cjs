@@ -166,6 +166,7 @@ async function run() {
     await btn('Lolita').click();
     await page.locator('button[data-choice]').filter({hasText:/^Lolita$/}).click();
     assert.equal(new URL(page.url()).searchParams.get('substyle'),null);
+    await tiles.nth(2).waitFor();
     assert.equal(await tiles.count(),3);
     await page.setViewportSize(mobile);
     await go('/style/Lolita');await first(0);

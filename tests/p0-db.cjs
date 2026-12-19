@@ -126,7 +126,11 @@ async function test() {
     const send = (body, from = origin) => POST(new Request(origin+'/api/posts', {
       method:'POST', body, headers:{origin:from, 'Content-Type':'application/json'}
     }));
-    const {supabaseStore} = compile('supabase-store.ts', {'@/supabase/config':{}}, (url, options) => {
+    const taxonomy = compile('data/styles.ts', {});
+    const styleVotes = compile('data/styleVotes.ts', {'./styles':taxonomy});
+    const {supabaseStore} = compile('supabase-store.ts', {
+      '@/supabase/config':{}, './data/styles':taxonomy, './data/styleVotes':styleVotes
+    }, (url, options) => {
       assert.equal(url,'/api/posts');
       return send(options.body);
     });
@@ -151,8 +155,7 @@ async function test() {
     await use(owner.token);
     console.log('PASS real savePost → Next route → PostgreSQL with local RPC adapter, guest, origin, taxonomy and duplicate checks');
 
-    const taxonomy = compile('data/styles.ts', {});
-    const { voteKey, groupVotes } = compile('data/styleVotes.ts', {'./styles':taxonomy});
+    const { voteKey, groupVotes } = styleVotes;
     const keys = taxonomy.ALL_STYLES.flatMap(style => [style,
       ...taxonomy.getSubstylesForStyle(style).map(child => voteKey(style, child))]);
     assert.equal(new Set(keys).size, keys.length);

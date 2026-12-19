@@ -12,6 +12,12 @@ const posts = Array.from({length: 27}, (_, i) => ({
   country_name: i === 2 ? 'France' : 'Japan', caption: 'Sample ' + i,
   post_images: [{url: '/logo/logo-transparent.png', order_index: 0}]
 }));
+const suggestions = [
+  {id: '1', post_id: posts[0].id, genre: 'Punk > Street Punk'},
+  {id: '2', post_id: posts[0].id, genre: 'Punk > Street Punk'},
+  {id: '3', post_id: posts[1].id, genre: 'Goth > Romantic Goth'},
+  {id: '4', post_id: posts[0].id, genre: 'Lolita > Punk Lolita'},
+];
 
 async function run() {
   const browser = await chromium.launch({executablePath: process.env.CHROME_TEST, headless: true});
@@ -37,9 +43,15 @@ async function run() {
       }
       if (path === '/api/data/post_genre_votes') {
         if (request.method() === 'HEAD') {
+          assert.equal(url.searchParams.get('vote_type'), 'eq.DECLARED');
           const id = url.searchParams.get('post_id')?.slice(3);
           const count = id === posts.at(-1).id ? 50 : 1;
           return route.fulfill({status: 200, headers: {'Content-Range': '0-0/' + count}});
+        }
+        if (url.searchParams.get('select') === 'id,post_id') {
+          assert.equal(url.searchParams.get('vote_type'), 'eq.SUGGESTED');
+          const genres = url.searchParams.get('genre').slice(4, -1).split(',');
+          return route.fulfill({json: suggestions.filter(row => genres.includes(row.genre))});
         }
         return route.fulfill({json: []});
       }
@@ -52,7 +64,8 @@ async function run() {
       await tiles.first().waitFor();
       assert.equal(await button('Top').getAttribute('aria-pressed'), 'true');
       for (const label of ['Punk', 'Street Punk', 'Japan']) await button(label).waitFor();
-      assert.equal(await tiles.count(), 24);
+      assert.equal(await tiles.count(), 25);
+      assert.equal(await page.locator('[data-feed-post="'+posts[0].id+'"]').count(), 1);
       assert.equal(await tiles.first().getAttribute('data-feed-post'), posts.at(-1).id);
     };
     await page.goto(base + '/');
@@ -106,7 +119,19 @@ async function run() {
     await button('All Goth').waitFor();
     await tiles.first().waitFor();
     assert.equal(await button('New').getAttribute('aria-pressed'), 'true');
-    assert.equal(await tiles.count(), 1);
+    const suggestedGoth = page.locator('[data-feed-post="'+posts[1].id+'"]');
+    await suggestedGoth.waitFor();
+    assert.equal(await tiles.count(), 2);
+    await button('All Goth').click();
+    await button('Romantic Goth').click();
+    await suggestedGoth.waitFor();
+    assert.equal(await tiles.count(), 2);
+    await page.goto(base + '/?style=Punk&substyle=Punk+Lolita');
+    await page.getByText('No matching looks').waitFor();
+    await page.goto(base + '/?style=Lolita&substyle=Punk+Lolita');
+    await page.locator('[data-feed-post="'+posts[0].id+'"]').waitFor();
+    await page.goto(base + '/style/Goth');
+    await suggestedGoth.waitFor();
     assert.deepEqual(errors, []);
     console.log('PASS filtered Top order, Back scroll and focus, reload, large type, stale substyles and no vote mutations');
   } finally {

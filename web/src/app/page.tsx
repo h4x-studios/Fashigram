@@ -35,6 +35,10 @@ export default function Home() {
   const [allPosts, setAllPosts] = useState<PostData[]>([]);
   const [status, setStatus] = useState<"pending" | "ready" | "error">("pending");
   const [attempt, setAttempt] = useState(0);
+  const [suggestions, setSuggestions] = useState<{
+    style: string; substyle: string | null; attempt: number; ids: Set<string> | null;
+  }>();
+  const needsSuggestions = !!styleFilter && hasSubstyles(styleFilter);
 
   useEffect(() => {
     let current = true;
@@ -46,7 +50,22 @@ export default function Home() {
     return () => { current = false; };
   }, [attempt]);
 
-  const posts = useMemo(() => filterPosts(allPosts, filters), [allPosts, filters]);
+  useEffect(() => {
+    if (!styleFilter || !needsSuggestions) return;
+    let current = true;
+    const publish = (ids: Set<string> | null) => {
+      if (current) setSuggestions({ style: styleFilter, substyle: substyleFilter, attempt, ids });
+    };
+    demoStore.getPostIdsWithSuggestedSubstyles(styleFilter, substyleFilter).then(publish, () => publish(null));
+    return () => { current = false; };
+  }, [styleFilter, substyleFilter, needsSuggestions, attempt]);
+
+  const currentSuggestions = needsSuggestions && suggestions?.style === styleFilter &&
+    suggestions.substyle === substyleFilter && suggestions.attempt === attempt ? suggestions : undefined;
+  const posts = useMemo(() => filterPosts(allPosts, filters, currentSuggestions?.ids ?? undefined),
+    [allPosts, filters, currentSuggestions]);
+  const failed = status === "error" || currentSuggestions?.ids === null;
+  const loading = status === "pending" || (needsSuggestions && !currentSuggestions);
 
   // Get unique countries from ALL posts
   const countries = Array.from(new Set(
@@ -150,9 +169,9 @@ export default function Home() {
       </aside>
       <main className={styles.feedGrid} aria-label="Looks">
         <h2 className={styles.desktopTitle}>{activeTab === 'top' ? 'Top looks' : 'Latest looks'}</h2>
-        {status === "pending" ? <LoadingGrid /> : status === "error" ? (
+        {failed ? (
           <FeedError onRetry={() => { setStatus("pending"); setAttempt(n => n + 1); }} />
-        ) : posts.length ? (
+        ) : loading ? <LoadingGrid /> : posts.length ? (
           activeTab === "top" ? <TopFeed posts={posts} /> : <Tiles posts={posts} />
         ) : styleFilter || countryFilter ? (
           <div className={styles.emptyState} role="status">

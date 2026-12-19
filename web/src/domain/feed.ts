@@ -10,12 +10,15 @@ type Tagged = { style: string; substyle?: string | null; countryName?: string | 
 type Dated = { id: string; createdAt: string };
 
 // Input is newest first. Filtering preserves this order.
-export function filterPosts<T extends Tagged>(posts: readonly T[], filters: FeedFilters): T[] {
-  return posts.filter(post =>
-    (!filters.style || post.style === filters.style) &&
-    (!filters.substyle || post.substyle === filters.substyle) &&
-    (!filters.country || post.countryName === filters.country)
-  );
+export function filterPosts<T extends Tagged & { id: string }>(
+  posts: readonly T[], filters: FeedFilters, suggestedMatches?: ReadonlySet<string>
+): T[] {
+  return posts.filter(post => {
+    if (filters.country && post.countryName !== filters.country) return false;
+    if (suggestedMatches?.has(post.id)) return true;
+    return (!filters.style || post.style === filters.style) &&
+      (!filters.substyle || post.substyle === filters.substyle);
+  });
 }
 
 export function topScore(createdAt: string, declaredVotes: number, now: number): number {
