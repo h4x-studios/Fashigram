@@ -151,6 +151,30 @@ async function test() {
     await use(owner.token);
     console.log('PASS real savePost → Next route → PostgreSQL with local RPC adapter, guest, origin, taxonomy and duplicate checks');
 
+    const taxonomy = compile('data/styles.ts', {});
+    const { voteKey, groupVotes } = compile('data/styleVotes.ts', {'./styles':taxonomy});
+    const keys = taxonomy.ALL_STYLES.flatMap(style => [style,
+      ...taxonomy.getSubstylesForStyle(style).map(child => voteKey(style, child))]);
+    assert.equal(new Set(keys).size, keys.length);
+    assert.ok(keys.every(key => key.length <= 100));
+    const punk = voteKey('Punk','Punk Lolita'), lolita = voteKey('Lolita','Punk Lolita');
+    const suggest = key => sql("insert into fg_post_genre_votes(post_id,user_id,genre,vote_type) values($1,fg_id(),$2,'SUGGESTED')", [newPost,key]);
+    await suggest(lolita);
+    await suggest(punk);
+    await assert.rejects(suggest(punk),{code:'23505'});
+    await use(other.token);
+    await suggest(punk);
+    await sql("delete from fg_post_genre_votes where post_id=$1 and genre=$2",[newPost,punk]);
+    const stored = await sql('select genre as style,user_id as "userId",vote_type as "voteType" from fg_post_genre_votes where post_id=$1',[newPost]);
+    const grouped = groupVotes(newDraft, stored.rows, owner.id);
+    assert.equal(grouped.count('Lolita'),1);
+    assert.equal(grouped.count('Punk'),0);
+    assert.equal(grouped.count(punk),1);
+    assert.equal(grouped.count(lolita),1);
+    assert.deepEqual(grouped.userVotes,new Set(['Lolita',lolita,punk]));
+    await use(owner.token);
+    console.log('PASS distinct parent and child votes, duplicate protection and independent undo');
+
     const circle = await first("insert into fg_circles(name,owner_user_id) values('Test',fg_id()) returning id");
     await sql("insert into fg_circle_members(circle_id,user_id,role,status,invited_by_user_id,joined_at) values ($1,fg_id(),'OWNER','ACTIVE',fg_id(),now())", [circle]);
     await sql("insert into fg_circle_members(circle_id,user_id,role,status,invited_by_user_id) values ($1,$2,'MEMBER','INVITED',fg_id())", [circle,invited.id]);

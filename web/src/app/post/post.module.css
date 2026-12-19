@@ -73,30 +73,43 @@
 
 .chipSection {
     display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
     margin-bottom: 16px;
-    align-items: center;
 }
 
-.suggestButton {
-    width: 44px;
-    height: 44px;
-    border-radius: 50%;
-    border: 1px dashed var(--control-border);
-    background: transparent;
-    color: var(--text-secondary);
-    font-size: 20px;
-    cursor: pointer;
+.branch { max-width: 100%; }
+.parent, .children {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    justify-content: center;
-    transition: all 0.2s ease;
+    column-gap: 8px;
+}
+.children {
+    margin-left: 16px;
+    padding-left: 12px;
+    border-left: 2px solid var(--border-light);
 }
 
-.suggestButton:hover {
-    border-color: var(--primary-pink);
+.addSubstyle, .suggestButton {
     color: var(--primary-pink);
+    font-size: .875rem;
+    font-weight: 600;
+    min-height: 44px;
+    padding: 6px 10px;
+    background: transparent;
+    border: none;
+    border-radius: 22px;
+    cursor: pointer;
+}
+.suggestButton {
+    padding-inline: 16px;
+    border: 1px dashed var(--control-border);
+}
+
+.suggestButton:hover, .addSubstyle:hover {
+    border-color: var(--primary-pink);
     background: var(--accent-soft);
 }
 

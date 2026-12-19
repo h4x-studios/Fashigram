@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import styles from "./page.module.css";
 import { demoStore, PostData } from "./demo-store";
 import { LoadingGrid, FeedError, Tiles, TopFeed } from "./feed/FeedResults";
-import { ALL_STYLES, getSubstylesForStyle, hasSubstyles } from "./data/styles";
+import { getSubstylesForStyle, hasSubstyles } from "./data/styles";
 import FilterDropdown from "./feed/FilterDropdown";
 import useFeedFilters from "./feed/useFeedFilters";
 import { filterPosts } from "../domain/feed";
@@ -91,9 +91,9 @@ export default function Home() {
           <div className={styles.filterRow}>
             <FilterDropdown
               homeSearch
-              options={ALL_STYLES}
               selectedValue={styleFilter}
-              onSelect={style => change({ style })}
+              selectedSubstyle={substyleFilter}
+              onSelect={(style, substyle) => change({ style, substyle })}
               placeholder="Search Styles..."
               icon={
                 <StarIcon

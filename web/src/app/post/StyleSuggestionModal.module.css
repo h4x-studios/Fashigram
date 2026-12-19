@@ -8,7 +8,7 @@
     background: var(--card-bg);
     width: 90%;
     max-width: 400px;
-    max-height: 80vh;
+    max-height: 80dvh;
     border-radius: 12px;
     display: flex;
     flex-direction: column;
@@ -60,32 +60,6 @@
 
 .list {
     overflow-y: auto;
+    overscroll-behavior: contain;
     padding: 0 12px 12px 12px;
 }
-
-.option {
-    background: transparent;
-    color: var(--text-primary);
-    font-size: 16px;
-    border: none;
-    width: 100%;
-    min-height: 44px;
-    padding: 12px;
-    border-bottom: 1px solid var(--border-light);
-    cursor: pointer;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-}
-
-.option:hover {
-    background: var(--background-secondary);
-}
-
-.option:last-child {
-    border-bottom: none;
-}
-
-.option:focus-visible { outline-offset: -3px; }
-.option span { color: var(--primary-pink); }
-.empty { padding: 16px; text-align: center; color: var(--text-secondary); }

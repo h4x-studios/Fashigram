@@ -36,7 +36,7 @@ export default function useFeedFilters() {
   function change(patch: Partial<FeedFilters>) {
     const url = new URL(window.location.href);
     const next = { ...filters, ...patch };
-    if (next.style !== filters.style) next.substyle = null;
+    if (next.style !== filters.style && patch.substyle === undefined) next.substyle = null;
     for (const [name, value] of Object.entries(next)) {
       if (value === null || (name === 'sort' && value === 'new')) url.searchParams.delete(name);
       else url.searchParams.set(name, value);

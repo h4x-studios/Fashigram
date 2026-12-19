@@ -6,6 +6,8 @@ import styles from "./post.module.css";
 import { demoStore, PostData, StyleVote } from "../demo-store";
 import StyleChip from "./StyleChip";
 import StyleSuggestionModal from "./StyleSuggestionModal";
+import { groupVotes, voteKey } from "../data/styleVotes";
+import { getSubstylesForStyle } from "../data/styles";
 import { useAuth } from "../contexts/AuthContext";
 import Image from "next/image";
 import Snap from '../credits/Snap';
@@ -26,7 +28,7 @@ export default function PostDetailView({ id, username }: { id: string; username?
     const [saving, setSaving] = useState(false);
     const pending = useRef(false);
     const [retry, setRetry] = useState(0);
-    const [isModalOpen, setIsModalOpen] = useState(false);
+    const [suggestion, setSuggestion] = useState<{ scope?: string } | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [isSpotlightModalOpen, setIsSpotlightModalOpen] = useState(false);
     const [postUnavailable, setPostUnavailable] = useState(false);
@@ -54,14 +56,16 @@ export default function PostDetailView({ id, username }: { id: string; username?
         return () => { active = false; };
     }, [id, retry]);
 
-    const userVotes = new Set(votes?.filter(v => v.userId === user?.id).map(v => v.style));
-    const counts = new Map<string, number>();
-    for (const v of votes ?? []) {
-        if (v.voteType === 'SUGGESTED' && v.style !== post?.style) {
-            counts.set(v.style, (counts.get(v.style) ?? 0) + 1);
-        }
-    }
-    const suggestedStyles = [...counts.keys()].sort((a, b) => counts.get(b)! - counts.get(a)!);
+    if (postUnavailable) return (
+        <div role="alert" className={styles.message}>
+            <p>This post is unavailable.</p>
+            <NavigationLink href="/">Return Home</NavigationLink>
+        </div>
+    );
+    if (!post || post.id !== id) return <p role="status" className={styles.message}>Loading look…</p>;
+
+    const { branches, count, userVotes } = groupVotes(post, votes ?? [], user?.id);
+    const canSuggestStyle = branches.length - 1 < MAX_SUGGESTIONS;
 
     async function handleVote(style: string, voteType: StyleVote['voteType']) {
         if (!user) {
@@ -69,7 +73,6 @@ export default function PostDetailView({ id, username }: { id: string; username?
             return;
         }
         if (!votes || pending.current || voteFailure) return;
-        if (voteType === 'SUGGESTED' && !counts.has(style) && counts.size >= MAX_SUGGESTIONS) return;
         pending.current = true;
         setSaving(true);
         setError(null);
@@ -87,9 +90,10 @@ export default function PostDetailView({ id, username }: { id: string; username?
         }
     }
 
-    function handleSuggest(style: string) {
-        setIsModalOpen(false);
-        void handleVote(style, 'SUGGESTED');
+    function handleSuggest(style: string, substyle: string | null) {
+        setSuggestion(null);
+        if (!canSuggestStyle && !branches.some(branch => branch.style === style)) return;
+        void handleVote(voteKey(style, substyle), 'SUGGESTED');
     }
 
     const handleDelete = async () => {
@@ -104,16 +108,6 @@ export default function PostDetailView({ id, username }: { id: string; username?
             }
         }
     };
-
-    if (postUnavailable) return (
-        <div role="alert" className={styles.message}>
-            <p>This post is unavailable.</p>
-            <NavigationLink href="/">Return Home</NavigationLink>
-        </div>
-    );
-    if (!post || post.id !== id) return <p role="status" className={styles.message}>Loading look…</p>;
-
-    const declaredCount = votes?.filter(v => v.voteType === 'DECLARED' && v.style === post.style).length ?? 0;
 
     return (
         <>
@@ -173,30 +167,33 @@ export default function PostDetailView({ id, username }: { id: string; username?
                         onClick={() => { setVotes(null); setVoteFailure(false); setError(null); setRetry(n => n + 1); }}>Retry</button></div>
                     : !votes ? <p role="status">Loading votes…</p> : (
                     <div className={styles.chipSection}>
-                        {/* Declared Primary */}
-                        <StyleChip disabled={saving}
-                            label={post.style}
-                            count={declaredCount}
-                            isDeclared={true}
-                            isVoted={userVotes.has(post.style)}
-                            onClick={() => handleVote(post.style, 'DECLARED')}
-                        />
-
-                        {/* Suggested Secondary */}
-                        {suggestedStyles.map(s => (
-                            <StyleChip disabled={saving}
-                                key={s}
-                                label={s}
-                                count={counts.get(s) ?? 0}
-                                isDeclared={false}
-                                isVoted={userVotes.has(s)}
-                                onClick={() => handleVote(s, 'SUGGESTED')}
-                            />
+                        {branches.map(({ style, substyles }) => (
+                            <div key={style} className={styles.branch} role="group" aria-label={`${style} votes`}>
+                                <div className={styles.parent}>
+                                    <StyleChip disabled={saving} label={style} count={count(style)}
+                                        isDeclared={style === post.style} isVoted={userVotes.has(style)}
+                                        onClick={() => handleVote(style, style === post.style ? 'DECLARED' : 'SUGGESTED')} />
+                                    {substyles.length < getSubstylesForStyle(style).length && (
+                                        <button type="button" disabled={saving} className={styles.addSubstyle}
+                                            aria-label={`Add a substyle for ${style}`} onClick={() => setSuggestion({ scope: style })}>
+                                            + Substyle
+                                        </button>
+                                    )}
+                                </div>
+                                {substyles.length > 0 && <div className={styles.children}>
+                                    {substyles.map(child => {
+                                        const key = voteKey(style, child);
+                                        return <StyleChip key={key} disabled={saving} label={child} parentStyle={style}
+                                            count={count(key)} isVoted={userVotes.has(key)}
+                                            isDeclared={style === post.style && child === post.substyle}
+                                            onClick={() => handleVote(key, 'SUGGESTED')} />;
+                                    })}
+                                </div>}
+                            </div>
                         ))}
-
-                        {/* Suggest Button */}
-                        {suggestedStyles.length < MAX_SUGGESTIONS && (
-                            <button type="button" disabled={saving} aria-label="Suggest a style" className={styles.suggestButton} onClick={() => setIsModalOpen(true)}>+</button>
+                        {canSuggestStyle && (
+                            <button type="button" disabled={saving} aria-label="Suggest a style"
+                                className={styles.suggestButton} onClick={() => setSuggestion({})}>+ Style</button>
                         )}
                     </div>)}
 
@@ -213,16 +210,16 @@ export default function PostDetailView({ id, username }: { id: string; username?
 
                     <div className={styles.location}>
                         <span><PinIcon /> {post.countryName || "Everywhere"}</span>
-                        {post.substyle && <span>{post.substyle}</span>}
                         <a href={`/style/${encodeURIComponent(post.style)}`}>Explore {post.style} <ChevronRightIcon /></a>
                     </div>
                 </section>
 
-                {isModalOpen && (
+                {suggestion && (
                     <StyleSuggestionModal
-                        existingStyles={[post.style, ...suggestedStyles]}
+                        existing={branches}
+                        scope={suggestion.scope}
                         onSelect={handleSuggest}
-                        onClose={() => setIsModalOpen(false)}
+                        onClose={() => setSuggestion(null)}
                     />
                 )}
 

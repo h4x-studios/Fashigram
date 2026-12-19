@@ -3,11 +3,13 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import styles from "./FilterDropdown.module.css";
 import { ChevronDownIcon } from "../components/Icons";
+import StyleTree from "../components/StyleTree";
 
 interface FilterDropdownProps {
-    options: string[];
+    options?: string[];
     selectedValue: string | null;
-    onSelect: (value: string | null) => void;
+    selectedSubstyle?: string | null;
+    onSelect: (value: string | null, substyle: string | null) => void;
     placeholder: string;
     icon: ReactNode;
     allLabel: string;
@@ -16,13 +18,14 @@ interface FilterDropdownProps {
 }
 
 export default function FilterDropdown({
-    options, selectedValue, onSelect, placeholder, icon, allLabel, rightAction, homeSearch
+    options, selectedValue, selectedSubstyle = null, onSelect, placeholder, icon, allLabel, rightAction, homeSearch
 }: FilterDropdownProps) {
     const [open, setOpen] = useState(false);
     const [query, setQuery] = useState("");
     const container = useRef<HTMLDivElement>(null);
     const trigger = useRef<HTMLButtonElement>(null);
     const input = useRef<HTMLInputElement>(null);
+    const panel = useRef<HTMLDivElement>(null);
     const panelId = useId();
 
     useEffect(() => {
@@ -39,15 +42,28 @@ export default function FilterDropdown({
 
     useEffect(() => {
         if (!open) return;
+        // The desktop filters are sticky, so the page can't scroll to reveal
+        // the last children of a branch that extends below the viewport.
+        function positionPanel() {
+            if (!container.current || !panel.current) return;
+            const { top, bottom } = container.current.getBoundingClientRect();
+            const below = window.innerHeight - bottom;
+            const above = below < 350 && top > below;
+            panel.current.dataset.above = String(above);
+            panel.current.style.setProperty("--space", `${above ? top : below}px`);
+        }
+        positionPanel();
         input.current?.focus();
         function closeOutside(event: Event) {
             if (!container.current?.contains(event.target as Node)) setOpen(false);
         }
         document.addEventListener("pointerdown", closeOutside);
         document.addEventListener("focusin", closeOutside);
+        window.addEventListener("resize", positionPanel);
         return () => {
             document.removeEventListener("pointerdown", closeOutside);
             document.removeEventListener("focusin", closeOutside);
+            window.removeEventListener("resize", positionPanel);
         };
     }, [open]);
 
@@ -56,9 +72,16 @@ export default function FilterDropdown({
         trigger.current?.focus();
     }
 
+    function select(value: string | null, substyle: string | null = null) {
+        onSelect(value, substyle);
+        close();
+    }
+
     const term = query.trim().toLowerCase();
-    const matches = options.filter(option => option.toLowerCase().includes(term));
-    const choices = allLabel.toLowerCase().includes(term) ? [null, ...matches] : matches;
+    const matches = options?.filter(option => option.toLowerCase().includes(term)) ?? [];
+    const showAll = allLabel.toLowerCase().includes(term);
+    const choices = showAll ? [null, ...matches] : matches;
+    const label = !homeSearch && selectedSubstyle ? `${selectedValue} · ${selectedSubstyle}` : selectedValue || allLabel;
 
     return (
         <div ref={container} className={styles.container} onKeyDown={event => {
@@ -75,35 +98,36 @@ export default function FilterDropdown({
         }}>
             <div className={styles.field}>
                 <button ref={trigger} type="button" aria-expanded={open} aria-controls={open ? panelId : undefined}
-                    className={styles.trigger} title={selectedValue || allLabel}
+                    className={styles.trigger} title={label}
                     onClick={() => { setQuery(""); setOpen(!open); }}>
                     <span className={styles.icon} aria-hidden="true">{icon}</span>
-                    <span className={styles.value}>{selectedValue || allLabel}</span>
+                    <span className={styles.value}>{label}</span>
                     {!rightAction && <span className={styles.icon} aria-hidden="true"><ChevronDownIcon /></span>}
                 </button>
                 {rightAction}
             </div>
             {open && (
-                <div id={panelId} className={styles.panel}>
+                <div ref={panel} id={panelId} className={styles.panel}>
                     <input ref={input} className={styles.input} value={query} type="search"
-                        aria-label={placeholder} placeholder={placeholder}
+                        aria-label={placeholder} placeholder={options ? placeholder : "Search styles & substyles"}
                         onChange={event => setQuery(event.target.value)}
                         onKeyDown={event => {
-                            if (event.key === "Enter" && choices.length && !event.nativeEvent.isComposing) {
+                            if (event.key === "Enter" && !event.nativeEvent.isComposing) {
                                 event.preventDefault();
-                                onSelect(choices[0]);
-                                close();
+                                container.current?.querySelector<HTMLButtonElement>("[data-match]")?.click();
                             }
                         }} />
-                    <div className={styles.options}>
+                    <div className={styles.options} key={term}>
                         {choices.map(value => (
-                            <button type="button" data-choice key={value ?? "all"} className={styles.choice}
-                                aria-pressed={value === selectedValue} onClick={() => { onSelect(value); close(); }}>
+                            <button type="button" data-choice data-match key={value ?? "all"} className={styles.choice}
+                                aria-pressed={value === selectedValue} onClick={() => select(value)}>
                                 {value ?? allLabel}
                                 {value === selectedValue && <span aria-hidden="true">✓</span>}
                             </button>
                         ))}
-                        {!choices.length && <p className={styles.noResults} role="status">No matches found</p>}
+                        {options ? !choices.length && <p className={styles.noResults} role="status">No matches found</p> :
+                            <StyleTree mode="filter" query={term} style={selectedValue} substyle={selectedSubstyle}
+                                showAll={showAll} onSelect={select} />}
                     </div>
                 </div>
             )}

@@ -9,7 +9,7 @@ import styles from "./profile.module.css";
 import { User, PostData, demoStore } from "../demo-store";
 import ProfilePostTile from "./ProfilePostTile";
 import FilterDropdown from "../feed/FilterDropdown";
-import { STYLES } from "../data/styles";
+import { matchesSuggestion } from "../data/styleVotes";
 import {
     StarIcon, ChevronRightIcon
 } from "../components/Icons";
@@ -22,6 +22,7 @@ interface ProfileViewProps {
 
 export default function ProfileView({ user, posts, isOwner = false }: ProfileViewProps) {
     const [styleFilter, setStyleFilter] = useState<string | null>(null);
+    const [substyleFilter, setSubstyleFilter] = useState<string | null>(null);
 
     const [includeSuggested, setIncludeSuggested] = useState(true);
     const [attempt, setAttempt] = useState(0);
@@ -49,9 +50,10 @@ export default function ProfileView({ user, posts, isOwner = false }: ProfileVie
         if (!styleFilter) return posts;
         if (includeSuggested && posts.length && suggestions?.posts !== posts) return null;
         return posts.filter(post =>
-            post.style === styleFilter || (includeSuggested && suggestions?.byPost?.[post.id]?.includes(styleFilter))
+            (post.style === styleFilter && (!substyleFilter || post.substyle === substyleFilter)) ||
+            (includeSuggested && matchesSuggestion(suggestions?.byPost?.[post.id] ?? [], styleFilter, substyleFilter))
         );
-    }, [posts, styleFilter, includeSuggested, suggestions]);
+    }, [posts, styleFilter, substyleFilter, includeSuggested, suggestions]);
 
     // The store returns newest first. Keep this order, even for suggested matches.
     const months = new Map<string, PostData[]>();
@@ -86,9 +88,9 @@ export default function ProfileView({ user, posts, isOwner = false }: ProfileVie
             <section className={styles.filterSection}>
                 <h2>Archive</h2>
                 <FilterDropdown
-                    options={STYLES}
                     selectedValue={styleFilter}
-                    onSelect={setStyleFilter}
+                    selectedSubstyle={substyleFilter}
+                    onSelect={(style, substyle) => { setStyleFilter(style); setSubstyleFilter(substyle); }}
                     placeholder="Filter Archive..."
                     icon={<StarIcon className={styleFilter ? styles.starIconActive : ''} filled={!!styleFilter} />}
                     allLabel="All styles"
@@ -123,7 +125,7 @@ export default function ProfileView({ user, posts, isOwner = false }: ProfileVie
                     {styleFilter && (
                         <button
                             className={styles.resetButton}
-                            onClick={() => setStyleFilter(null)}
+                            onClick={() => { setStyleFilter(null); setSubstyleFilter(null); }}
                             type="button"
                         >
                             Clear Filter

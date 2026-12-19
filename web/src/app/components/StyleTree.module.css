@@ -1,0 +1,65 @@
+.filters { font-size: .875rem; font-weight: 500; }
+.filters .expand { max-width: 50%; }
+.suggestions { font-size: 1rem; }
+.suggestions .branch + .branch { border-top: 1px solid var(--border-light); }
+
+.row, .choice, .expand {
+    display: flex;
+    align-items: center;
+}
+
+.choice, .expand, .add {
+    min-height: 44px;
+    padding: 6px 10px;
+    border: 0;
+    border-radius: 6px;
+    background: none;
+    font: inherit;
+    text-align: left;
+    color: var(--text-primary);
+    cursor: pointer;
+    overflow-wrap: anywhere;
+    gap: 6px;
+    outline-offset: -3px;
+}
+
+.choice, .suggestions .expand {
+    flex: 1;
+    min-width: 0;
+    justify-content: space-between;
+}
+
+.choice span, .add { font-size: 1.125rem; color: var(--primary-pink); }
+.add { width: 44px; flex: none; text-align: center; }
+.suggestions .choice { padding-right: 17px; }
+.choice svg, .expand svg { flex: none; width: 17px; height: 17px; }
+.choice:disabled { cursor: default; color: var(--text-secondary); }
+.choice:enabled:hover, .choice[aria-pressed="true"], .expand:hover, .add:hover {
+    color: var(--primary-pink);
+    background: var(--background-secondary);
+}
+
+.expand {
+    justify-content: center;
+    min-width: 44px;
+    gap: 3px;
+    padding-inline: 7px;
+    color: var(--primary-pink);
+}
+.expand strong { margin-right: auto; color: var(--text-primary); font-weight: 500; }
+.expand span { font-size: .75rem; font-weight: 500; }
+.suggestions .expand { padding-left: 10px; gap: 6px; }
+.suggestions .expand:only-child { background: var(--accent-soft); padding-right: 13px; }
+.suggestions .expand:only-child:hover { background: var(--background-secondary); }
+.expand svg { transform: rotate(-90deg); }
+.expand[aria-expanded="true"] svg { transform: none; }
+.children {
+    border-left: 2px solid var(--border-light);
+    margin: 0 0 4px 14px;
+    padding-left: 5px;
+}
+.children .choice { font-size: .94em; }
+@media (max-width: 360px) {
+    .expand span { font-size: .6875rem; }
+}
+.empty { padding: 14px; text-align: center; color: var(--text-secondary); }
